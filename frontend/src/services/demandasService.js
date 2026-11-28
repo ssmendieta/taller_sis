@@ -47,3 +47,9 @@ export async function listarDemandasPlanificables({ origen, page = 1, limit = 10
   });
   return leer(response, "No se pudieron cargar las demandas planificables.");
 }
+
+// ABC-450: consulta el cumplimiento de una demanda; no crea ni modifica órdenes.
+export async function obtenerCumplimientoDemanda(id) {
+  const response = await fetch(`${BASE}/demandas/${encodeURIComponent(id)}/cumplimiento`, { headers: encabezados() });
+  return leer(response, "No se pudo cargar el cumplimiento de la demanda.");
+}
