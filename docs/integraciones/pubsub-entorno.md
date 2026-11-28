@@ -103,8 +103,9 @@ después de aceptar la publicación.
 - El consumidor recibe `SolicitudMaterialAlmacenEstadoActualizado.v1` y
   `DisponibilidadMaterialRespondida.v1`, confirma mensajes permanentes y
   solicita redelivery ante fallos transitorios.
-- Existe outbox y reintento persistente para `SolicitudMaterialAlmacen.v1`
-  y `ProduccionCerrada.v1`. Ambos reutilizan el mismo publicador y configuración.
+- Existe outbox y reintento persistente para `SolicitudMaterialAlmacen.v1`,
+  `ProduccionCerrada.v1` y `DemandaAtendida.v1` (ABC-433). Todos reutilizan el mismo publicador
+  y configuración, y se publican en el mismo topic.
 - Existe inbox persistente para evitar efectos duplicados y snapshots
   versionados de disponibilidad. El simulador local de
   `simuladores/inventarios/` responde a solicitudes de materiales y, para las
