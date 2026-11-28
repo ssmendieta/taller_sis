@@ -7,7 +7,8 @@ import TarjetasKpi from "../components/kpis/TarjetasKpi.jsx";
 import WidgetsDashboardLogistica from "../components/logistica/dashboard/WidgetsDashboardLogistica.jsx";
 import { FORMATO_TITULO } from "../constants/marca.js";
 
-// ABC-107: tablero logístico. ABC-330 aporta los widgets; ABC-329 completará la maqueta.
+// ABC-107: tablero logístico. ABC-330 aporta los widgets (ABC-479: tiempo de atención);
+// ABC-329 completará la maqueta.
 export default function DashboardLogisticaPage() {
   const { usuario } = useSesion();
 
@@ -23,7 +24,7 @@ export default function DashboardLogisticaPage() {
     <section className="ts-page" aria-labelledby="dash-logistica-titulo">
       <PageHeader
         titulo={<span id="dash-logistica-titulo">Tablero logístico</span>}
-        descripcion="Boletas, rutas y entregas del período seleccionado."
+        descripcion="Boletas, rutas, entregas y tiempo de atención del período seleccionado."
       />
       <TarjetasKpi area="logistica" />
       <WidgetsDashboardLogistica />
