@@ -5,15 +5,17 @@ import {
   EventoInventarioV1InvalidoError,
   validarEventoInventarioV1,
 } from '../contratos/inventario-almacen-v1.validator';
+import { validarProductoTerminadoIngresadoV1 } from '../contratos/producto-terminado-ingresado-v1.validator';
 import { validarDemandaAtendidaV1 } from '../contratos/ventas-demanda-atendida-v1.validator';
 import { PUBSUB_CLIENT } from './pubsub-client.provider';
 import { PUBSUB_CONFIG, PubSubConfig } from './pubsub.config';
 import { PubSubEvent, PubSubPublicationResult } from './pubsub.types';
 
-// ABC-433: avisos sin respuesta, validados por nombre de evento para
+// ABC-433 y ABC-439: avisos sin respuesta, validados por nombre de evento para
 // rechazar también versiones no soportadas. Van al mismo topic que los demás.
 const VALIDADORES_AVISOS = new Map<string, (event: unknown) => unknown>([
   ['DemandaAtendida', validarDemandaAtendidaV1],
+  ['ProductoTerminadoIngresado', validarProductoTerminadoIngresadoV1],
 ]);
 
 @Injectable()

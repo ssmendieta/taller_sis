@@ -1,4 +1,5 @@
 import { DEMANDA_ATENDIDA_V1_EJEMPLO } from '../contratos/ventas-demanda-atendida-v1';
+import { PRODUCTO_TERMINADO_INGRESADO_V1_EJEMPLO } from '../contratos/producto-terminado-ingresado-v1';
 import { PubSubPublisherService } from '../pubsub/pubsub-publisher.service';
 import { PubSubEvent } from '../pubsub/pubsub.types';
 import {
@@ -55,6 +56,7 @@ function preparar(payload: PubSubEvent<unknown>, publishMessage: jest.Mock) {
 
 describe.each([
   ['ABC-433', 'DemandaAtendida', DEMANDA_ATENDIDA_V1_EJEMPLO as PubSubEvent<unknown>],
+  ['ABC-439', 'ProductoTerminadoIngresado', PRODUCTO_TERMINADO_INGRESADO_V1_EJEMPLO as PubSubEvent<unknown>],
 ])('%s: publicación de %s desde el outbox', (_clave, _nombre, ejemplo) => {
   // El backoff se calcula desde la hora del fallo: el reloj debe coincidir con INICIO.
   beforeEach(() => jest.useFakeTimers({ now: INICIO }));
