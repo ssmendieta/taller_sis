@@ -122,3 +122,8 @@ export async function obtenerFpyProduccion(filtros = {}) {
     porcentajeConformes: calidad.porcentaje_conformes,
   };
 }
+
+// ABC-467: valor de ABC-466; cero horas es válido y null significa sin datos.
+export async function obtenerTiempoCicloProduccion(filtros = {}) {
+  return (await obtenerMetricasDashboard(filtros)).tiempo_ciclo;
+}
