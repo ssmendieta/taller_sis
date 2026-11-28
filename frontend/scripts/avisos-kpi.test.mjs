@@ -82,6 +82,7 @@ async function montar(usuario = globalThis.__sesionAvisos) {
     raiz = Renderer.create(React.createElement(MemoryRouter, null, React.createElement(AvisosKpi, { usuario })));
   });
 }
+const modales = () => raiz.root.findAll((n) => n.type === 'dialog');
 const clic = (boton) => act(async () => boton.props.onClick());
 
 test('el indicador suma los avisos sin leer de Producción y Logística', async () => {
@@ -96,12 +97,30 @@ test('la lista muestra KPI, valor, meta y fecha, del más reciente al más antig
   const items = raiz.root.findAll((n) => n.type === 'li').map((n) => texto(n));
   assert.equal(items.length, 3);
   assert.match(items[0], /Tiempo de atención/);
-  assert.match(items[0], /Valor: 30 horas · Meta: 24 horas/);
+  assert.match(items[0], /Valor 30 horas Meta 24 horas/);
   assert.match(items[0], /25\/11\/2026 10:00/);
-  assert.match(items[1], /Valor: 70% · Meta: 90%/);
+  assert.match(items[1], /Valor 70% Meta 90%/);
   assert.match(items[2], /Leído/);
   const enlaces = raiz.root.findAll((n) => n.type === 'a').map((n) => n.props.href);
   assert.deepEqual(enlaces, ['/logistica/kpis/TIEMPO_ATENCION', '/produccion/kpis/FPY', '/logistica/kpis/ENTREGAS_A_TIEMPO']);
+});
+
+test('el indicador abre los avisos en una ventana modal que se cierra con la X, Escape o el fondo', async () => {
+  await montar();
+  assert.equal(modales().length, 0);
+  const cierres = [
+    () => clic(raiz.root.find((n) => n.type === 'button' && n.props['aria-label'] === 'Cerrar avisos')),
+    () => act(async () => modales()[0].props.onClose()), // Escape dispara "close" en el <dialog>.
+    () => act(async () => modales()[0].props.onClick({ target: 'fondo', currentTarget: 'fondo' })),
+  ];
+  for (const cerrar of cierres) {
+    await clic(botones('Avisos de KPI')[0]);
+    assert.equal(modales().length, 1);
+    await act(async () => modales()[0].props.onClick({ target: 'contenido', currentTarget: 'fondo' }));
+    assert.equal(modales().length, 1);
+    await cerrar();
+    assert.equal(modales().length, 0);
+  }
 });
 
 test('marcar como leído llama al área correcta y el contador baja', async () => {
@@ -188,6 +207,7 @@ test('ABC-527: cada aviso abre el detalle de su KPI en su área y cierra la list
     assert.equal(titulo(), nombre);
     assert.ok(llamadas.includes(`GET /api/${area}/dashboard/kpis/${kpi}/detalle`));
     assert.equal(botones('Avisos de KPI')[0].props['aria-expanded'], false);
+    assert.equal(modales().length, 0);
     assert.doesNotMatch(texto(), /no existe/);
   }
 });
