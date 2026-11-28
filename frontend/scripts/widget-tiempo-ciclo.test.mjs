@@ -9,6 +9,7 @@ const claves = ['document', 'sessionStorage', 'localStorage', 'fetch'];
 const originales = claves.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
 let vite, Widget, Pagina, raiz, llamadas, responder;
 const metrica = (promedio_horas = 5.25, ordenes_evaluadas = 4) => ({ tiempo_ciclo: { promedio_horas, ordenes_evaluadas, unidad: 'horas' },
+  cumplimiento_fecha: { porcentaje: 80, a_tiempo: 8, total_finalizadas: 10, unidad: '%' },
   calidad: { fpy: null, total_evaluado: 0, unidades_conformes_primera: 0, unidades_recuperadas: 0, porcentaje_conformes: 0 } });
 
 before(async () => {

@@ -127,3 +127,8 @@ export async function obtenerFpyProduccion(filtros = {}) {
 export async function obtenerTiempoCicloProduccion(filtros = {}) {
   return (await obtenerMetricasDashboard(filtros)).tiempo_ciclo;
 }
+
+// ABC-463: porcentaje y denominador calculados por ABC-462.
+export async function obtenerCumplimientoFechaProduccion(filtros = {}) {
+  return (await obtenerMetricasDashboard(filtros)).cumplimiento_fecha;
+}
