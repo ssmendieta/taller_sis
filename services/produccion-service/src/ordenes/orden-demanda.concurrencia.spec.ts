@@ -79,6 +79,33 @@ describeReal('ABC-446: crear orden desde demanda con PostgreSQL real', () => {
     expect((await planificables()).map((d) => d.id)).not.toContain(id);
   });
 
+  it('ABC-445: la demanda libre es planificable; con orden sale y un segundo intento no crea registros', async () => {
+    const id = await demanda(['PAN']);
+    expect((await planificables()).map((d) => d.id)).toContain(id);
+
+    const orden = await ordenes.crearDesdeDemanda(id, {}, actor);
+    expect((await planificables()).map((d) => d.id)).not.toContain(id);
+
+    const contar = async () =>
+      (
+        await ds.query(
+          `SELECT (SELECT COUNT(*)::int FROM ordenes_produccion) AS ordenes,
+                  (SELECT COUNT(*)::int FROM historial_estado_orden) AS historial`,
+        )
+      )[0];
+    const antes = await contar();
+
+    const error = await ordenes.crearDesdeDemanda(id, {}, actor).catch((e) => e);
+
+    expect(error).toBeInstanceOf(ConflictException);
+    expect(error.getResponse()).toMatchObject({
+      statusCode: 409,
+      ordenId: String(orden.id),
+      message: expect.stringContaining(orden.codigo),
+    });
+    expect(await contar()).toEqual(antes);
+  });
+
   it('sigue planificable mientras falte un producto e indica la orden del otro', async () => {
     const id = await demanda(['PAN', 'TORTA']);
     const orden = await ordenes.crearDesdeDemanda(id, { producto_codigo: 'PAN' }, actor);
