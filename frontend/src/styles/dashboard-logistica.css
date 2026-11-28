@@ -12,7 +12,7 @@
 .dash-cifra strong { font-size: 1.6rem; font-weight: 600; color: #1d1d1f; font-variant-numeric: tabular-nums; }
 
 .dash-graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; transition: opacity var(--ts-ease); }
-.dash-graficos[data-cargando] { opacity: .55; }
+.dash-cifras[data-cargando], .dash-graficos[data-cargando] { opacity: .55; }
 
 .dash-grafico { margin: 0; background: #fff; border: 1px solid var(--ts-border-soft); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .dash-grafico-cabecera { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }

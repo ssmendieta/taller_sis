@@ -6,6 +6,7 @@ import { createServer } from 'vite';
 
 // ABC-330: widgets de boletas, rutas y entregas con filtro de período (datos de ABC-328).
 let vite, Widgets, root, llamadas, responder, rankings, responderRanking;
+const ATENCION = 'Tiempo de atención del período';
 const originales = Object.fromEntries(['fetch', 'sessionStorage', 'localStorage'].map((k) => [k, globalThis[k]]));
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
 const metricas = (n) => ({
@@ -16,6 +17,7 @@ const metricas = (n) => ({
   entregas: { total_paradas: 4 * n, entregadas: 2 * n, pendientes: 2 * n, anuladas: 0, porcentaje_efectividad: 50 },
   incidencias: { boletas_anuladas: n, rutas_canceladas: 0, entregas_anuladas: 0, total: n },
   volumen_carga: { total_items: 0, cantidad_total: 0 },
+  tiempo_atencion: { promedio_horas: 12.5 * n, solicitudes_entregadas: 2 * n, unidad: 'horas' },
   uso_capacidad: { porcentaje: 62.5, rutas_calculables: 3, rutas_no_calculables: 1,
     por_vehiculo: [
       { vehiculo_externo_id: 'VEH-1', placa: 'AAA-1', porcentaje: 75, rutas_calculables: 2, rutas_no_calculables: 0 },
@@ -89,13 +91,48 @@ test('carga los últimos 30 días por el gateway con el token', async () => {
 
 test('los widgets cambian al filtrar el período', async () => {
   await montar();
-  const antes = { rutas: cifra('Rutas en tránsito'), entregas: cifra('Entregas completadas'), emitidas: cifra('Boletas emitidas') };
+  const leer = () => ({ rutas: cifra('Rutas en tránsito'), atencion: cifra(ATENCION), emitidas: cifra('Boletas emitidas') });
+  const antes = leer();
   await act(async () => boton('Todo').props.onClick());
   assert.deepEqual(llamadas.at(-1).params, {});
-  assert.notDeepEqual(
-    { rutas: cifra('Rutas en tránsito'), entregas: cifra('Entregas completadas'), emitidas: cifra('Boletas emitidas') }, antes);
+  assert.notDeepEqual(leer(), antes);
   assert.equal(cifra('Boletas emitidas'), '8');
-  assert.equal(cifra('Entregas completadas'), '75%');
+  assert.equal(cifra(ATENCION), '25 horas');
+});
+
+// ABC-479: widget de tiempo de atención.
+const conTiempo = (tiempo) => () => json({ ...metricas(1), tiempo_atencion: tiempo });
+
+test('tiempo de atención: valor del backend con unidad y solicitudes, sin efectividad', async () => {
+  await montar();
+  assert.equal(cifra(ATENCION), '12,5 horas');
+  assert.match(texto(), /2 solicitudes entregadas/);
+  assert.doesNotMatch(texto(), /Entregas completadas|[Ee]fectividad/);
+});
+
+test('tiempo de atención: sin entregas muestra "Sin datos"', async () => {
+  responder = conTiempo({ promedio_horas: null, solicitudes_entregadas: 0, unidad: 'horas' });
+  await montar();
+  assert.equal(cifra(ATENCION), 'Sin datos');
+  assert.match(texto(), /0 solicitudes entregadas/);
+});
+
+test('tiempo de atención: 0 horas es un valor válido', async () => {
+  responder = conTiempo({ promedio_horas: 0, solicitudes_entregadas: 1, unidad: 'horas' });
+  await montar();
+  assert.equal(cifra(ATENCION), '0 horas');
+  assert.match(texto(), /1 solicitud entregada"/);
+});
+
+test('un error al cambiar de período no deja las cifras del período anterior', async () => {
+  await montar();
+  responder = () => json({ message: 'Servicio caído' }, 500);
+  await act(async () => boton('Todo').props.onClick());
+  assert.match(texto(), /Servicio caído/);
+  assert.doesNotMatch(texto(), /Tiempo de atención del período|12,5 horas/);
+  responder = () => json(metricas(2));
+  await act(async () => boton('Reintentar').props.onClick());
+  assert.equal(cifra(ATENCION), '25 horas');
 });
 
 test('un período personalizado envía desde y hasta', async () => {
