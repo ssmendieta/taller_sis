@@ -190,6 +190,8 @@ export default function DetalleKpiPage({ area }) {
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(true);
+  // ABC-527: un KPI inexistente (404) no se arregla reintentando ni cambiando el período.
+  const [noExiste, setNoExiste] = useState(false);
   const ultima = useRef(0);
   const nombre = NOMBRES_KPI[kpi] ?? kpi;
 
@@ -197,12 +199,15 @@ export default function DetalleKpiPage({ area }) {
     const consulta = ++ultima.current;
     setCargando(true);
     setError("");
+    setNoExiste(false);
     setDatos(null);
     try {
       const respuesta = await detalle(kpi, { desde, hasta, chofer, vehiculo });
       if (consulta === ultima.current) setDatos(respuesta);
     } catch (fallo) {
-      if (consulta === ultima.current) setError(mensajeErrorKpi(fallo));
+      if (consulta !== ultima.current) return;
+      if (fallo?.status === 404) setNoExiste(true);
+      else setError(mensajeErrorKpi(fallo));
     } finally {
       if (consulta === ultima.current) setCargando(false);
     }
@@ -221,6 +226,15 @@ export default function DetalleKpiPage({ area }) {
   const TABLAS_LOGISTICA = { TIEMPO_ATENCION: TablaSolicitudes, ENTREGAS_A_TIEMPO: TablaEntregas, INCIDENCIAS_RUTA: TablaIncidencias };
   const Tabla = area === "produccion" ? TablaOrdenes : TABLAS_LOGISTICA[kpi] ?? TablaRutas;
   const filtroRecurso = chofer ? `Chofer ${chofer}` : vehiculo ? `Vehículo ${vehiculo}` : "";
+  if (noExiste) {
+    return (
+      <section className="ts-page dash-detalle" aria-label="KPI no encontrado">
+        <Link to={tablero}>← Volver al tablero</Link>
+        <PageHeader titulo="KPI no encontrado" />
+        <div className="ts-feedback ts-error" role="alert"><p>{`El KPI "${kpi}" no existe.`}</p></div>
+      </section>
+    );
+  }
   return (
     <section className="ts-page dash-detalle" aria-label={`Detalle de ${nombre}`} aria-busy={cargando}>
       <Link to={tablero}>← Volver al tablero</Link>
