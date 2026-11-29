@@ -49,7 +49,8 @@ export default function TablaDemandas({ demandas, alCrearOrden }) {
         <tbody>
           {demandas.map((demanda) => (
             <tr key={demanda.id}>
-              <td>#{demanda.id}</td>
+              <td>#{demanda.id}<br /><Link to={`/demandas/${demanda.id}/cumplimiento`}
+                aria-label={`Ver cumplimiento de la demanda ${demanda.demandaExternaId}`}>Ver cumplimiento</Link></td>
               <td>
                 <span className="ts-badge ts-badge--info">{demanda.origen}</span>
               </td>

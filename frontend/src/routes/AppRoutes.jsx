@@ -27,6 +27,7 @@ import DetalleKpiPage from "../pages/DetalleKpiPage.jsx";
 import MetasKpiPage from "../pages/MetasKpiPage.jsx";
 import { PERMISO_GESTIONAR_METAS } from "../services/metasKpi.js";
 import DemandasPage from "../pages/DemandasPage.jsx";
+import CumplimientoDemandaPage from "../pages/CumplimientoDemandaPage.jsx";
 import { PERMISO_CONSULTAR_DEMANDAS } from "../services/demandasService.js";
 import { PERMISO_HISTORIAL_PRODUCCION } from "../services/historialProduccionService.js";
 import { PERMISO_CONSULTAR_RUTAS } from "../services/historialLogisticoService.js";
@@ -134,6 +135,8 @@ export default function AppRoutes() {
           path="/demandas"
           element={privada(<DemandasPage />, [PERMISO_CONSULTAR_DEMANDAS])}
         />
+        <Route path="/demandas/:id/cumplimiento"
+          element={privada(<CumplimientoDemandaPage />, [PERMISO_CONSULTAR_DEMANDAS])} />
 
         <Route
           path="/ordenes/:id"
