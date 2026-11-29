@@ -638,3 +638,87 @@ describe('DashboardService: detalle de KPI (ABC-512)', () => {
     await expect(service.obtenerDetalleKpi('USO_CAPACIDAD', { desde: '2026-02-01', hasta: '2026-01-01' })).rejects.toThrow(BadRequestException);
   });
 });
+
+describe('ABC-482: cálculo de entregas a tiempo (ABC-421)', () => {
+  const SQL_ENTREGAS = 'AS a_tiempo';
+  const entrega = (id: string, aTiempo: boolean, extra: Record<string, unknown> = {}) => ({
+    parada_id: id, ruta_id: '1', fecha_programada: '2026-11-10', entregada_en: '2026-11-10T15:00:00.000Z',
+    destino: `Cliente ${id}`, chofer_externo_id: 'CHO-1', vehiculo_externo_id: 'VEH-1', a_tiempo: aTiempo, ...extra,
+  });
+  const crear = (filas: unknown[]) => {
+    const query = jest.fn(async (sql: string, _params?: unknown[]) => (sql.includes(SQL_ENTREGAS) ? filas : []));
+    return { service: new DashboardService({ query } as unknown as DataSource), query };
+  };
+
+  it('a tiempo y tarde: entregas con hora real ≤ fecha programada / entregas realizadas', async () => {
+    const { service } = crear([entrega('1', true), entrega('2', true), entrega('3', true), entrega('4', false)]);
+    expect((await service.obtenerMetricas()).entregas_a_tiempo).toEqual({
+      porcentaje: 75, a_tiempo: 3, entregadas: 4, unidad: '%',
+    });
+  });
+
+  it('todas tarde: 0 %, no "sin datos"', async () => {
+    const { service } = crear([entrega('1', false), entrega('2', false)]);
+    expect((await service.obtenerMetricas()).entregas_a_tiempo).toEqual({
+      porcentaje: 0, a_tiempo: 0, entregadas: 2, unidad: '%',
+    });
+  });
+
+  it('redondea el porcentaje a dos decimales', async () => {
+    const { service } = crear([entrega('1', true), entrega('2', true), entrega('3', false)]);
+    expect((await service.obtenerMetricas()).entregas_a_tiempo.porcentaje).toBe(66.67);
+  });
+
+  it('sin entregas realizadas: porcentaje null ("sin datos"), sin dividir entre cero', async () => {
+    const { service } = crear([]);
+    expect((await service.obtenerMetricas({ desde: '2026-11-01', hasta: '2026-11-30' })).entregas_a_tiempo).toEqual({
+      porcentaje: null, a_tiempo: 0, entregadas: 0, unidad: '%',
+    });
+  });
+
+  it('compara la hora real (hora de Bolivia) con la fecha programada, solo de paradas entregadas de rutas que salieron', async () => {
+    const { service, query } = crear([]);
+    await service.obtenerMetricas();
+    const [sql] = query.mock.calls.find(([s]) => s.includes(SQL_ENTREGAS))!;
+    expect(sql).toContain("(p.entregada_en AT TIME ZONE 'America/La_Paz')::date <= r.fecha_programada");
+    expect(sql).toContain("p.estado_entrega = 'ENTREGADA' AND p.entregada_en IS NOT NULL");
+    expect(sql).toContain("r.estado IN ('DESPACHADA','COMPLETADA')");
+  });
+
+  it('filtro de periodo: envía los límites UTC sobre la hora real de entrega, incluidos los filtros abiertos', async () => {
+    for (const [filtro, esperado] of [
+      [{}, [null, null]],
+      [{ desde: '2026-11-01', hasta: '2026-11-15' }, [new Date('2026-11-01T00:00:00Z'), new Date('2026-11-15T23:59:59.999Z')]],
+      [{ desde: '2026-11-01' }, [new Date('2026-11-01T00:00:00Z'), null]],
+      [{ hasta: '2026-11-15' }, [null, new Date('2026-11-15T23:59:59.999Z')]],
+    ] as const) {
+      const { service, query } = crear([]);
+      await service.obtenerMetricas(filtro);
+      const llamada = query.mock.calls.find(([s]) => s.includes(SQL_ENTREGAS));
+      expect(llamada?.[1]).toEqual(esperado);
+    }
+  });
+
+  it('filtro de periodo inválido (desde > hasta) se rechaza', async () => {
+    await expect(crear([]).service.obtenerMetricas({ desde: '2026-11-30', hasta: '2026-11-01' }))
+      .rejects.toThrow(BadRequestException);
+  });
+
+  it('el detalle y el semáforo usan el mismo porcentaje que el dashboard', async () => {
+    const filas = [entrega('1', true), entrega('2', false, { entregada_en: '2026-11-11T15:00:00.000Z' })];
+    const meta = { kpi: 'ENTREGAS_A_TIEMPO', meta: '90', unidad: '%', sentido: 'MAYOR_ES_MEJOR',
+      umbral_amarillo_pct: 10, umbral_rojo_pct: 20, actualizado_en: '2026-11-01T00:00:00Z', actualizado_por: null };
+    const query = jest.fn(async (sql: string) => {
+      if (sql.includes(SQL_ENTREGAS)) return filas;
+      if (sql.includes('FROM metas_kpi')) return [meta];
+      return [];
+    });
+    const service = new DashboardService({ query } as unknown as DataSource);
+    const general = (await service.obtenerMetricas()).entregas_a_tiempo.porcentaje;
+    const detalle = await service.obtenerDetalleKpi('ENTREGAS_A_TIEMPO');
+    expect(general).toBe(50);
+    expect(detalle.valor).toBe(general);
+    expect(detalle.registros.map((r) => ('a_tiempo' in r ? r.a_tiempo : null))).toEqual([true, false]);
+    expect((await service.obtenerKpisConSemaforo()).kpis[0]).toMatchObject({ kpi: 'ENTREGAS_A_TIEMPO', valor: 50, color: 'ROJO' });
+  });
+});
