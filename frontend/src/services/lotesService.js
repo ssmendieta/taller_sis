@@ -1,4 +1,5 @@
 import { apiConfig } from "./api.js";
+import { crearEstadosAviso, describirAviso } from "./avisosIntegracion.js";
 
 function encabezados(extra = {}) {
   const token =
@@ -54,21 +55,8 @@ export async function crearLote({ ordenId, codigo, cantidad }) {
 
 // ABC-440: estado del aviso a Inventarios (ProductoTerminadoIngresado.v1) de cada lote.
 // El backend lo calcula desde el outbox; null = el lote no tiene aviso.
-export const ESTADOS_AVISO_INVENTARIO = {
-  PENDIENTE: { texto: "Pendiente", icono: "…", descripcion: "Registrado, esperando publicarse a Inventarios" },
-  PUBLICADO: { texto: "Publicado", icono: "✓", descripcion: "Inventarios ya recibió el aviso" },
-  ERROR: { texto: "Error", icono: "!", descripcion: "Falló el envío; se reintentará automáticamente" },
-};
+export const ESTADOS_AVISO_INVENTARIO = crearEstadosAviso("Inventarios");
 
 export function describirAvisoInventario(aviso) {
-  const info = aviso && ESTADOS_AVISO_INVENTARIO[aviso.estado];
-  if (!info) return null;
-  return {
-    estado: aviso.estado,
-    ...info,
-    fecha: aviso.fecha ?? null,
-    intentos: Number(aviso.intentos ?? 0),
-    error: aviso.estado === "ERROR" ? aviso.error || "Error desconocido" : null,
-    proximoIntento: aviso.estado === "ERROR" ? aviso.proximoIntento ?? null : null,
-  };
+  return describirAviso(aviso, ESTADOS_AVISO_INVENTARIO);
 }

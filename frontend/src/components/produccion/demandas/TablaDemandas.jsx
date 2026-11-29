@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ESTADOS_DEMANDA } from "../../../services/demandasService.js";
 import Boton from "../../ui/Boton.jsx";
+import AvisoVentasDemanda from "./AvisoVentasDemanda.jsx";
 
 function fechaLegible(valor) {
   if (!valor) return "-";
@@ -44,6 +45,7 @@ export default function TablaDemandas({ demandas, alCrearOrden }) {
             <th scope="col">Productos solicitados</th>
             <th scope="col">Recibida en</th>
             <th scope="col">Confirmada en</th>
+            <th scope="col">Aviso a Ventas</th>
           </tr>
         </thead>
         <tbody>
@@ -84,6 +86,7 @@ export default function TablaDemandas({ demandas, alCrearOrden }) {
               </td>
               <td>{fechaHoraLegible(demanda.recibidaEn)}</td>
               <td>{fechaHoraLegible(demanda.confirmadaEn)}</td>
+              <td><AvisoVentasDemanda aviso={demanda.aviso} /></td>
             </tr>
           ))}
         </tbody>

@@ -13,6 +13,7 @@ import { ProcesadorDemandaService } from './procesador-demanda.service';
 import { PubSubDemandaConsumerService } from './pubsub-demanda-consumer.service';
 import { ProcesadorConfirmacionDemandaService } from './procesador-confirmacion-demanda.service';
 import { PubSubDemandaConfirmacionConsumerService } from './pubsub-demanda-confirmacion-consumer.service';
+import { EventoOutbox } from '../integraciones/outbox/entities/evento-outbox.entity';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { PubSubDemandaConfirmacionConsumerService } from './pubsub-demanda-confi
       EventoInbox,
       OrdenProduccion,
       Lote,
+      EventoOutbox,
     ]),
     PubSubModule,
   ],

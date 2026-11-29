@@ -340,3 +340,66 @@ test("ABC-446 en demandas recibidas no se ofrece crear orden", async () => {
   await montar();
   assert.equal(botonesCrear().length, 0);
 });
+
+// ABC-434: estado del aviso a Ventas (DemandaAtendida.v1) de cada demanda.
+const textoDe = (nodo) => (typeof nodo === "string" ? nodo : (nodo.children || []).map(textoDe).join(" "));
+const filaDe = (externa) => root.root.find((n) => n.type === "tr" && textoDe(n).includes(externa));
+const celdaAviso = (externa) => textoDe(filaDe(externa).findAllByType("td").at(-1));
+const insigniasAviso = (externa) =>
+  filaDe(externa).findAll((n) => n.type === "span" && String(n.props.className).includes("ts-badge--aviso-"));
+
+async function montarConAvisos() {
+  respuesta = () => json({
+    items: [
+      demandaPrueba(1, { demandaExternaId: "PUB-1", estado: "CONFIRMADA",
+        aviso: { estado: "PUBLICADO", fecha: "2026-11-25T14:00:04.000Z", intentos: 1, error: null, proximoIntento: null } }),
+      demandaPrueba(2, { demandaExternaId: "PEN-2", estado: "CONFIRMADA",
+        aviso: { estado: "PENDIENTE", fecha: "2026-11-25T14:00:00.000Z", intentos: 0, error: null, proximoIntento: null } }),
+      demandaPrueba(3, { demandaExternaId: "ERR-3", estado: "CONFIRMADA",
+        aviso: { estado: "ERROR", fecha: "2026-11-25T14:02:00.000Z", intentos: 3, error: "Pub/Sub no disponible",
+          proximoIntento: "2026-11-25T14:06:00.000Z" } }),
+      demandaPrueba(4, { demandaExternaId: "SIN-4", aviso: null }),
+    ],
+    total: 4, page: 1, limit: 10, totalPages: 1,
+  });
+  await montar();
+}
+
+test("ABC-434 la tabla tiene la columna del aviso a Ventas", async () => {
+  await montarConAvisos();
+  assert.ok(root.root.findAll((n) => n.type === "th" && n.children.includes("Aviso a Ventas")).length === 1);
+});
+
+test("ABC-434 publicado: insignia con la fecha de publicación en hora de Bolivia", async () => {
+  await montarConAvisos();
+  assert.equal(insigniasAviso("PUB-1")[0].props.className, "ts-badge ts-badge--aviso-PUBLICADO");
+  assert.equal(insigniasAviso("PUB-1")[0].props.title, "Ventas ya recibió el aviso");
+  assert.match(celdaAviso("PUB-1"), /Publicado el 25\/11\/2026 10:00/);
+});
+
+test("ABC-434 pendiente: insignia con la fecha en que se registró el aviso", async () => {
+  await montarConAvisos();
+  assert.equal(insigniasAviso("PEN-2")[0].props.className, "ts-badge ts-badge--aviso-PENDIENTE");
+  assert.match(celdaAviso("PEN-2"), /Registrado el 25\/11\/2026 10:00/);
+});
+
+test("ABC-434 error: insignia con intentos, motivo y próximo reintento", async () => {
+  await montarConAvisos();
+  assert.equal(insigniasAviso("ERR-3")[0].props.className, "ts-badge ts-badge--aviso-ERROR");
+  const celda = celdaAviso("ERR-3");
+  assert.match(celda, /Último intento el 25\/11\/2026 10:02/);
+  assert.match(celda, /3 intentos/);
+  assert.match(celda, /Pub\/Sub no disponible/);
+  assert.match(celda, /Se reintentará el 25\/11\/2026 10:06/);
+});
+
+test("ABC-434 demanda sin aviso: indica que aún no está atendida, sin insignia", async () => {
+  await montarConAvisos();
+  assert.equal(insigniasAviso("SIN-4").length, 0);
+  assert.match(celdaAviso("SIN-4"), /Sin aviso: la demanda aún no está atendida/);
+});
+
+test("ABC-434 una respuesta antigua sin campo aviso se trata como demanda sin aviso", async () => {
+  await montar();
+  assert.match(celdaAviso("ORD-1"), /Sin aviso: la demanda aún no está atendida/);
+});

@@ -1,4 +1,5 @@
 import { apiConfig } from "./api.js";
+import { crearEstadosAviso, describirAviso } from "./avisosIntegracion.js";
 
 export const PERMISO_CONSULTAR_DEMANDAS = "ordenes.consultar";
 
@@ -52,4 +53,12 @@ export async function listarDemandasPlanificables({ origen, page = 1, limit = 10
 export async function obtenerCumplimientoDemanda(id) {
   const response = await fetch(`${BASE}/demandas/${encodeURIComponent(id)}/cumplimiento`, { headers: encabezados() });
   return leer(response, "No se pudo cargar el cumplimiento de la demanda.");
+}
+
+// ABC-434: estado del aviso a Ventas (DemandaAtendida.v1) de cada demanda, que llega en
+// listarDemandas y listarDemandasPlanificables. null = la demanda aún no está atendida.
+export const ESTADOS_AVISO_VENTAS = crearEstadosAviso("Ventas");
+
+export function describirAvisoVentas(aviso) {
+  return describirAviso(aviso, ESTADOS_AVISO_VENTAS);
 }

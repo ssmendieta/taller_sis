@@ -1,12 +1,16 @@
 import { ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Lote } from '../lotes/entities/lote.entity';
 import { OrdenProduccion } from '../ordenes/entities/orden-produccion.entity';
 import { Demanda, ESTADO_DEMANDA_CONFIRMADA } from './entities/demanda.entity';
 import { CumplimientoDemandaDto } from './dto/cumplimiento-demanda.dto';
 import { ListarDemandasDto, PaginatedDemandasDto } from './dto/listar-demandas.dto';
 import { ListarDemandasPlanificablesDto } from './dto/listar-demandas-planificables.dto';
+import { EventoOutbox } from '../integraciones/outbox/entities/evento-outbox.entity';
+import { AvisoIntegracion, avisoDesdeOutbox } from '../integraciones/outbox/aviso-outbox';
+import { DEMANDA_ATENDIDA_V1 } from '../integraciones/contratos/ventas-demanda-atendida-v1';
+import { AGREGADO_DEMANDA } from './demanda-atendida';
 
 @Injectable()
 export class DemandaService {
@@ -19,7 +23,19 @@ export class DemandaService {
     @Optional()
     @InjectRepository(Lote)
     private readonly loteRepository?: Repository<Lote>,
+    @Optional()
+    @InjectRepository(EventoOutbox)
+    private readonly outboxRepository?: Repository<EventoOutbox>,
   ) {}
+
+  /** ABC-434: aviso a Ventas (DemandaAtendida.v1) de cada demanda; sin evento no aparece. */
+  private async avisosVentas(demandaIds: string[]): Promise<Map<string, AvisoIntegracion>> {
+    if (!this.outboxRepository || demandaIds.length === 0) return new Map();
+    const eventos = await this.outboxRepository.find({
+      where: { aggregateType: AGREGADO_DEMANDA, eventType: DEMANDA_ATENDIDA_V1, aggregateId: In(demandaIds) },
+    });
+    return new Map(eventos.map((e) => [String(e.aggregateId), avisoDesdeOutbox(e)]));
+  }
 
   // ABC-449 (ABC-413): devuelve las órdenes de una demanda y su porcentaje de cumplimiento.
   async obtenerCumplimiento(demandaId: string): Promise<CumplimientoDemandaDto> {
@@ -186,6 +202,7 @@ export class DemandaService {
 
     const [demandas, total] = await qb.getManyAndCount();
     const ordenes = soloPlanificables ? await this.ordenesVigentes(demandas.map((d) => d.id)) : new Map();
+    const avisos = await this.avisosVentas(demandas.map((d) => String(d.id)));
 
     const items = demandas.map((d) => ({
       id: d.id,
@@ -203,6 +220,8 @@ export class DemandaService {
         ...(soloPlanificables ? { orden: ordenes.get(`${d.id}|${it.productoCodigo}`) ?? null } : {}),
       })),
       totalItems: (d.items || []).length,
+      // ABC-434: null = la demanda aún no quedó atendida (no hay aviso a Ventas).
+      aviso: avisos.get(String(d.id)) ?? null,
     }));
 
     return {

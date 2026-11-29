@@ -1,3 +1,4 @@
+import type { AvisoIntegracion } from '../../integraciones/outbox/aviso-outbox';
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
 import {
@@ -49,6 +50,8 @@ export interface DemandaResumenDto {
   confirmadaEn: string | null;
   items: DemandaItemResumenDto[];
   totalItems: number;
+  /** ABC-434: estado del aviso a Ventas (DemandaAtendida.v1); null = aún no atendida. */
+  aviso: AvisoIntegracion | null;
 }
 
 export interface PaginatedDemandasDto {

@@ -10,6 +10,9 @@ import { OrdenProduccion } from '../ordenes/entities/orden-produccion.entity';
 import { EstadoOrden } from '../ordenes/estado-orden.enum';
 import { OrdenesService } from '../ordenes/ordenes.service';
 import { registrarDemandaAtendidaSiCorresponde } from './demanda-atendida';
+import { DemandaService } from './demanda.service';
+import { Demanda } from './entities/demanda.entity';
+import { EventoOutbox } from '../integraciones/outbox/entities/evento-outbox.entity';
 
 // ABC-432: con PostgreSQL real y todas las migraciones. Demanda parcial, atendida,
 // repetición y concurrencia: una demanda atendida deja exactamente un evento.
@@ -162,5 +165,31 @@ describeReal('ABC-432: DemandaAtendida en el outbox con PostgreSQL real', () => 
     }
     const [{ estado }] = await ds.query('SELECT estado FROM ordenes_produccion WHERE id = $1', [pan]);
     expect(estado).toBe('EN_PRODUCCION');
+  });
+
+  it('ABC-434: el listado de demandas muestra el aviso a Ventas leído del outbox real', async () => {
+    const atendida = await demanda([['PAN', '10']]);
+    const pan = await orden(atendida, 'PAN');
+    await lote(pan, 10);
+    await finalizar(pan);
+    const parcial = await demanda([['PAN', '10']]);
+    await lote(await orden(parcial, 'PAN'), 3);
+    const servicio = new DemandaService(ds.getRepository(Demanda), undefined, undefined, ds.getRepository(EventoOutbox));
+    const aviso = async (id: string) =>
+      (await servicio.listar({ limit: 100 } as any)).items.find((d) => d.id === id)?.aviso;
+
+    expect(await aviso(atendida)).toMatchObject({ estado: 'PENDIENTE', intentos: 0, error: null });
+    expect(await aviso(parcial)).toBeNull();
+
+    // Un intento fallido (como lo deja el publicador) se ve como error con su próximo reintento.
+    await ds.query(`UPDATE eventos_outbox SET intentos = 1, ultimo_error = 'Pub/Sub no disponible', ultimo_intento_en = NOW(),
+      proximo_intento_en = NOW() + INTERVAL '2 minutes' WHERE aggregate_type = 'Demanda' AND aggregate_id = $1`, [atendida]);
+    expect(await aviso(atendida)).toMatchObject({ estado: 'ERROR', intentos: 1, error: 'Pub/Sub no disponible' });
+
+    await ds.query(`UPDATE eventos_outbox SET estado = 'PUBLICADO', intentos = 2, ultimo_error = NULL, message_id = 'm-1',
+      publicado_en = NOW() WHERE aggregate_type = 'Demanda' AND aggregate_id = $1`, [atendida]);
+    const publicado = await aviso(atendida);
+    expect(publicado).toMatchObject({ estado: 'PUBLICADO', intentos: 2, error: null, proximoIntento: null });
+    expect(publicado?.fecha).toBeInstanceOf(Date);
   });
 });
