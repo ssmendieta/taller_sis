@@ -1,0 +1,45 @@
+sequenceDiagram
+    autonumber
+    actor S as Supervisor
+    participant T as TendenciaKpiPage
+    participant A as Servicio del area
+    participant B as PostgreSQL
+    S->>T: Abre Ver tendencia semanal desde una tarjeta
+    T->>T: Leer KPI, semanas y referencia de la direccion
+    Note over T,A: La ruta exige el permiso de consulta del area; peticiones con Bearer
+    T->>A: GET /api/area/dashboard/kpis/kpi/serie-semanal?semanas&hasta
+    T->>A: GET /api/area/dashboard/kpis/metas en paralelo
+    A->>A: Guard, KPI conocido, fechas y limite de 1 a 52 semanas
+    alt Sin sesion, permiso, KPI o parametros validos
+        A-->>T: 401, 403, 404 o 400
+        T-->>S: Mensaje; reintento salvo KPI inexistente
+    else Consultas validas
+        A->>A: Generar semanas UTC de lunes a domingo
+        loop Cada semana, de antigua a reciente
+            A->>B: Consultar hechos y calcular valor del KPI en el rango
+            B-->>A: Valor semanal o null
+        end
+        A-->>T: kpi, unidad, semanas y puntos con semana, desde, hasta, valor
+        A->>B: Consultar metas configuradas del area
+        B-->>A: Meta actual de cada KPI
+        A-->>T: Lista de metas
+        T->>T: Validar contrato y descartar respuestas de otra seleccion
+        T->>T: Dibujar segmentos separados por null; conservar cero
+        Note over T,A: Meta actual discontinua; no representa metas historicas
+        T-->>S: Grafico accesible, tabla y filtros
+        opt Cambiar KPI, cantidad o referencia
+            S->>T: Elige indicador y aplica entre 1 y 52 semanas
+            T->>T: Actualizar direccion y retirar grafico anterior
+            T->>A: Repetir consulta de serie y metas para la nueva seleccion
+            A-->>T: Nuevos resultados o error
+            T-->>S: Nueva tendencia o mensaje sin datos antiguos
+        end
+        opt Consultar registros de una semana
+            S->>T: Abre el detalle de una fila
+            T->>A: GET /api/area/dashboard/kpis/kpi/detalle?desde&hasta de esa semana
+            A->>B: Consultar los mismos hechos del rango
+            B-->>A: Registros y valor
+            A-->>T: Detalle del KPI
+            T-->>S: Registros de la semana elegida
+        end
+    end
