@@ -1,0 +1,70 @@
+sequenceDiagram
+    autonumber
+    actor L as Encargado de Logística
+    participant W as WidgetIncidenciasRuta (WidgetsDashboardLogistica)
+    participant D as DetalleKpiPage
+    participant F as dashboardLogisticaService.js
+    participant G as API Gateway
+    participant A as auth-service
+    participant C as DashboardController
+    participant S as DashboardService (kpis-recurso.ts)
+    participant R as rutas y rutas_paradas
+    participant I as incidencias_transporte
+    Note over R,I: Ambas tablas están en logistica_db
+
+    rect rgb(240, 240, 240)
+    Note over L,I: A. Widget del dashboard filtrado por periodo (ABC-486 y ABC-487)
+    L->>W: Abrir DashboardLogisticaPage o cambiar el periodo (SelectorPeriodo)
+    W->>F: obtenerMetricasDashboardLogistica({ desde, hasta })
+    F->>G: GET /api/logistica/dashboard/metricas?desde&hasta
+    G->>C: GET /dashboard/metricas
+    C->>A: GET /me con el token Bearer
+    A-->>C: Identidad y permisos
+    alt Sin sesión / sin logistica.rutas.consultar / fecha inválida o desde > hasta
+        C-->>F: 401 / 403 / 400
+        F-->>W: Error con el mensaje del servidor
+        W-->>L: Mensaje de error y botón Reintentar
+    else Permiso y filtro válidos
+        C->>S: obtenerMetricas({ desde, hasta })
+        S->>R: consultarIncidenciasPorRuta(desde, hasta)
+        Note over R: Rutas DESPACHADA o COMPLETADA con fecha_programada en el periodo
+        Note over R: Por ruta: entregas = paradas no ANULADA
+        R->>I: Por ruta: COUNT(*) y conteo por tipo (jsonb_object_agg)
+        I-->>R: incidencias y por_tipo de cada ruta
+        R-->>S: Una fila por ruta que salió (también las que tienen 0 incidencias)
+        S->>S: calcularPromedioIncidenciasRuta(filas)
+        alt Sin rutas despachadas
+            Note over S: promedio = null (sin datos)
+        else Con rutas
+            Note over S: promedio = incidencias / rutas_despachadas, 2 decimales, 0 es un dato
+        end
+        S->>S: calcularIncidenciasRuta(filas): tasa por 100 entregas, aparte
+        S-->>C: incidencias_por_ruta { promedio, incidencias, rutas_despachadas } e incidencias_ruta { por_100 }
+        C-->>F: HTTP 200
+        F-->>W: metricas.incidencias_por_ruta
+        alt rutas_despachadas = 0
+            W-->>L: «Sin datos» y «Sin rutas despachadas en el periodo»
+        else Con rutas
+            W-->>L: Promedio por ruta, «N incidencias en M rutas que salieron» y botón Ver rutas e incidencias
+        end
+    end
+    end
+
+    rect rgb(240, 240, 240)
+    Note over L,I: B. Rutas de peor a mejor con desglose por tipo (detalle del KPI)
+    L->>W: Ver rutas e incidencias
+    W->>D: Navegar a /logistica/kpis/INCIDENCIAS_RUTA?vista=promedio&desde&hasta
+    D->>F: obtenerDetalleKpiLogistica(INCIDENCIAS_RUTA, { desde, hasta })
+    F->>G: GET /api/logistica/dashboard/kpis/INCIDENCIAS_RUTA/detalle?desde&hasta
+    G->>C: GET /dashboard/kpis/INCIDENCIAS_RUTA/detalle
+    C->>S: obtenerDetalleKpi(INCIDENCIAS_RUTA, filtro)
+    S->>R: consultarIncidenciasPorRuta(desde, hasta)
+    R->>I: (misma consulta: conteo total y por tipo)
+    R-->>S: Las mismas filas que usa el widget
+    S->>S: ordenarPeorAMejor(filas): tasa por 100 desc, luego incidencias desc, sin entregas al final
+    S->>S: desglosePorTipo: los 6 tipos por ruta y del periodo, en cero si no hubo
+    S-->>C: incidencias_por_ruta, incidencias_por_tipo y registros (total, tasa y por_tipo de cada ruta)
+    C-->>F: HTTP 200
+    F-->>D: Detalle del KPI
+    D-->>L: Promedio por ruta y tabla de rutas de peor a mejor
+    end
