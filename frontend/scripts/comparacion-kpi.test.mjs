@@ -85,3 +85,38 @@ test('401, 403, respuesta inválida y error temporal muestran mensajes y permite
   responder = () => Response.json({ kpis: [indicador()] });
   await act(async () => root.root.findByProps({ children: 'Reintentar' }).props.onClick()); assert.match(texto(), /80%/);
 });
+
+test('ABC-528: los atajos envían ambas fechas y Todo vuelve al historial sin comparación', async () => {
+  await montar({ periodo: undefined });
+  assert.equal(llamadas[0].url.search, ''); assert.match(texto(), /Selecciona desde y hasta/);
+  assert.equal(root.root.findAllByProps({ className: 'dash-comparacion' }).length, 0);
+  await act(async () => root.root.findByProps({ children: 'Últimos 7 días' }).props.onClick());
+  const p = Object.fromEntries(llamadas.at(-1).url.searchParams);
+  assert.equal((Date.parse(p.hasta) - Date.parse(p.desde)) / 86400000 + 1, 7);
+  assert.equal(root.root.findAllByProps({ className: 'dash-comparacion' }).length, 1);
+  await act(async () => root.root.findByProps({ children: 'Todo' }).props.onClick());
+  assert.equal(llamadas.at(-1).url.search, ''); assert.match(texto(), /todo el historial/);
+});
+test('el selector permite ocultar la comparación sin cambiar el valor, la meta ni consultar de nuevo', async () => {
+  await montar(); const cantidad = llamadas.length;
+  await act(async () => root.root.findByType('select').props.onChange({ target: { value: 'ninguna' } }));
+  assert.equal(llamadas.length, cantidad); assert.match(texto(), /80%/); assert.match(texto(), /Meta: 90%/);
+  assert.equal(root.root.findAllByProps({ className: 'dash-comparacion' }).length, 0);
+});
+test('el rango manual rechaza fechas invertidas y aplica un periodo válido al detalle', async () => {
+  await montar({ periodo: undefined });
+  const cambiar = async (id, value) => act(async () => root.root.findByProps({ id }).props.onChange({ target: { value } }));
+  await cambiar('kpis-produccion-desde', '2026-11-15'); await cambiar('kpis-produccion-hasta', '2026-11-10');
+  const aplicar = async () => act(async () => root.root.findByType('form').props.onSubmit({ preventDefault() {} }));
+  await aplicar(); assert.equal(llamadas.length, 1); assert.match(texto(), /no puede ser posterior/);
+  await cambiar('kpis-produccion-hasta', '2026-11-20'); await aplicar();
+  assert.deepEqual(Object.fromEntries(llamadas.at(-1).url.searchParams), { desde: '2026-11-15', hasta: '2026-11-20' });
+  assert.match(root.root.findByType('a').props.href, /desde=2026-11-15&hasta=2026-11-20/);
+});
+test('las flechas indican subida o bajada; texto y color conservan el sentido del KPI', async () => {
+  responder = () => Response.json({ kpis: [indicador({ kpi: 'TIEMPO_CICLO', unidad: 'horas', valor: 10,
+    comparacion: comparacion({ valorAnterior: 12, variacionAbsoluta: -2, tendencia: 'MEJORA' }) })] });
+  await montar();
+  const n = root.root.findByProps({ className: 'dash-variacion dash-variacion--MEJORA' });
+  assert.equal(n.findByProps({ 'aria-hidden': 'true' }).children[0], '↓ '); assert.match(texto(), /Mejora/);
+});

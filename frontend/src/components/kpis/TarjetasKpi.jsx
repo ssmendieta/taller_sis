@@ -3,12 +3,15 @@ import { Link } from "react-router-dom";
 import { BadgeSemaforo } from "../ui/Badges.jsx";
 import { AREAS_KPI, formatearKpi, mensajeErrorKpi, NOMBRES_KPI } from "../../services/kpis.js";
 import ComparacionKpi, { etiquetaPeriodo } from "./ComparacionKpi.jsx";
-import { PERIODO_TODO } from "../logistica/dashboard/SelectorPeriodo.jsx";
+import SelectorPeriodo, { PERIODO_TODO } from "../logistica/dashboard/SelectorPeriodo.jsx";
 import "../../styles/dashboard-logistica.css";
 
 // ABC-505: una consulta para el valor, meta, semáforo y comparación del mismo periodo.
-export default function TarjetasKpi({ area, periodo = PERIODO_TODO }) {
+export default function TarjetasKpi({ area, periodo: periodoExterno }) {
   const { listar } = AREAS_KPI[area];
+  const [periodoElegido, setPeriodoElegido] = useState(PERIODO_TODO);
+  const [comparar, setComparar] = useState(true);
+  const periodo = periodoExterno ?? periodoElegido;
   const [kpis, setKpis] = useState(null);
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(true);
@@ -42,6 +45,18 @@ export default function TarjetasKpi({ area, periodo = PERIODO_TODO }) {
   return (
     <section className="dash-kpis" aria-label="KPIs y metas" aria-busy={cargando}>
       <h2>{`KPIs y metas (${etiquetaPeriodo(periodo)})`}</h2>
+      {periodoExterno === undefined && <SelectorPeriodo periodo={periodo} alCambiar={setPeriodoElegido}
+        id={`kpis-${area}`} etiqueta="Periodo de estas tarjetas de KPI" deshabilitado={cargando} />}
+      <div className="dash-periodo">
+        <label htmlFor={`comparacion-${area}`}>Comparación
+          <select id={`comparacion-${area}`} value={comparar ? "anterior" : "ninguna"} onChange={(e) => setComparar(e.target.value === "anterior")}>
+            <option value="anterior">Con el periodo anterior</option>
+            <option value="ninguna">No mostrar comparación</option>
+          </select>
+        </label>
+      </div>
+      <p className="dash-nota">Este periodo se aplica a estas tarjetas y su detalle. Los otros widgets conservan sus propios filtros.</p>
+      {comparar && !(periodo.desde && periodo.hasta) && <p className="dash-nota">Selecciona desde y hasta para comparar con el periodo anterior de igual duración.</p>}
       {error && (
         <div className="ts-feedback ts-error" role="alert">
           <p>{error}</p>
@@ -58,7 +73,7 @@ export default function TarjetasKpi({ area, periodo = PERIODO_TODO }) {
               <strong>{formatearKpi(k.valor, k.unidad)}</strong>
               <span>{k.meta === null ? "Sin meta" : `Meta: ${formatearKpi(k.meta, k.unidad)}`}</span>
               <BadgeSemaforo color={k.color} />
-              <ComparacionKpi kpi={k} />
+              {comparar && periodo.desde && periodo.hasta && <ComparacionKpi kpi={k} />}
               <Link to={`/${area}/kpis/${k.kpi}${sufijo}`} aria-label={`Ver detalle de ${NOMBRES_KPI[k.kpi] ?? k.kpi}`}>Ver detalle</Link>
             </li>
           ))}

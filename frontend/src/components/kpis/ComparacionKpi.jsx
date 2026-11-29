@@ -17,7 +17,9 @@ export default function ComparacionKpi({ kpi }) {
       {c?.periodoAnterior && <span>{`Anterior: ${etiquetaPeriodo(c.periodoAnterior)}`}</span>}
       {c && <span>{`Valor anterior: ${formatearKpi(Number.isFinite(c.valorAnterior) ? c.valorAnterior : null, kpi.unidad)}`}</span>}
       {comparable ? <>
-        <span className={`dash-variacion dash-variacion--${c.tendencia}`}>{estados[c.tendencia]}</span>
+        <span className={`dash-variacion dash-variacion--${c.tendencia}`}>
+          <span aria-hidden="true">{c.variacionAbsoluta > 0 ? "↑ " : c.variacionAbsoluta < 0 ? "↓ " : "→ "}</span>{estados[c.tendencia]}
+        </span>
         <span>{`Variación: ${cambio}`}</span>
         <span>{Number.isFinite(c.variacionPorcentual)
           ? `Cambio relativo: ${signo.format(c.variacionPorcentual)}%`
