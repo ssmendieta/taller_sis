@@ -48,6 +48,10 @@
 .dash-cifra .ts-badge--ROJO { color: var(--ts-danger); }
 .dash-cifra .ts-badge span { font-size: inherit; color: inherit; }
 .dash-detalle { display: flex; flex-direction: column; gap: 16px; }
+.dash-comparacion { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid var(--ts-border-soft); }
+.dash-cifra .dash-variacion { font-weight: 600; }
+.dash-cifra .dash-variacion--MEJORA { color: var(--ts-success); }
+.dash-cifra .dash-variacion--EMPEORA { color: var(--ts-danger); }
 
 /* ABC-423 y ABC-430: uso de capacidad y ranking de choferes y vehículos. */
 .dash-nota { margin: 0; font-size: .76rem; color: var(--ts-muted); }
