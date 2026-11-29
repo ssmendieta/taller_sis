@@ -4,6 +4,7 @@ import type {
   RankingKpisFila,
   RankingKpisResponse,
   UsoCapacidadRuta,
+  PromedioIncidenciasRutaResponse,
 } from './dashboard.interface';
 import { calcularUsoCapacidad, FilaUsoCapacidad } from './uso-capacidad';
 
@@ -50,6 +51,13 @@ export function calcularIncidenciasRuta(filas: FilaIncidenciasRuta[]): Incidenci
   const incidencias = filas.reduce((s, f) => s + Number(f.incidencias), 0);
   const entregas = filas.reduce((s, f) => s + Number(f.entregas), 0);
   return { por_100: pct(incidencias, entregas), incidencias, entregas, unidad: 'por 100' };
+}
+
+/** ABC-487: una fila por ruta DESPACHADA/COMPLETADA; no depende de sus paradas. */
+export function calcularPromedioIncidenciasRuta(filas: FilaIncidenciasRuta[]): PromedioIncidenciasRutaResponse {
+  const incidencias = filas.reduce((s, f) => s + Number(f.incidencias), 0);
+  return { promedio: pct(incidencias, filas.length, 1), incidencias,
+    rutas_despachadas: filas.length, unidad: 'incidencias/ruta' };
 }
 
 export type Dimension = 'CHOFER' | 'VEHICULO';

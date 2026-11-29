@@ -17,6 +17,7 @@ const metricas = (n) => ({
   rutas_por_estado: { PLANIFICADA: 2 * n, DESPACHADA: n, COMPLETADA: n, CANCELADA: 0, total: 4 * n },
   entregas: { total_paradas: 4 * n, entregadas: 2 * n, pendientes: 2 * n, anuladas: 0, porcentaje_efectividad: 50 },
   incidencias: { boletas_anuladas: n, rutas_canceladas: 0, entregas_anuladas: 0, total: n },
+  incidencias_por_ruta: { promedio: n === 0 ? null : 1.5, incidencias: 3 * n, rutas_despachadas: 2 * n, unidad: 'incidencias/ruta' },
   volumen_carga: { total_items: 0, cantidad_total: 0 },
   tiempo_atencion: { promedio_horas: 12.5 * n, solicitudes_entregadas: 2 * n, unidad: 'horas' },
   entregas_a_tiempo: { porcentaje: n === 0 ? null : n === 1 ? 50 : 75, a_tiempo: n === 0 ? 0 : n === 1 ? 1 : 3, entregadas: 2 * n, unidad: '%' },
@@ -72,6 +73,17 @@ async function montar() {
 }
 const texto = () => JSON.stringify(root.toJSON());
 const boton = (etiqueta) => root.root.find((n) => n.type === 'button' && n.children.includes(etiqueta));
+
+test('ABC-487: el widget comparte la consulta y el periodo del tablero, sin peticiones extra', async () => {
+  await montar();
+  const widget = () => root.root.find((n) => n.type === 'figure' && n.props['aria-labelledby'] === 'incidencias-ruta-titulo');
+  assert.match(texto(), /Promedio de incidencias por ruta/);
+  assert.equal(llamadas.length, 1);
+  const u = new URL(widget().findByType('a').props.href, 'http://prueba');
+  assert.deepEqual(Object.fromEntries(u.searchParams), { vista: 'promedio', ...llamadas[0].params });
+  await act(async () => boton('Todo').props.onClick());
+  assert.equal(widget().findByType('a').props.href, '/logistica/kpis/INCIDENCIAS_RUTA?vista=promedio');
+});
 
 test('ABC-483: el widget de puntualidad cambia con el periodo compartido y su detalle lo conserva', async () => {
   await montar();

@@ -140,7 +140,7 @@ function TablaIncidencias({ registros, unidad }) {
     <table className="ts-table">
       <thead>
         <tr><th scope="col">Ruta</th><th scope="col">Fecha</th><th scope="col">Chofer</th><th scope="col">Vehículo</th>
-          <th scope="col" className="ts-num">Entregas</th><th scope="col" className="ts-num">Incidencias</th><th scope="col" className="ts-num">Valor</th></tr>
+          <th scope="col" className="ts-num">Paradas no anuladas</th><th scope="col" className="ts-num">Incidencias</th><th scope="col" className="ts-num">Tasa por 100 paradas</th></tr>
       </thead>
       <tbody>
         {registros.map((r) => (
@@ -193,7 +193,8 @@ export default function DetalleKpiPage({ area }) {
   // ABC-527: un KPI inexistente (404) no se arregla reintentando ni cambiando el período.
   const [noExiste, setNoExiste] = useState(false);
   const ultima = useRef(0);
-  const nombre = NOMBRES_KPI[kpi] ?? kpi;
+  const vista = kpi === "INCIDENCIAS_RUTA" && params.get("vista") === "promedio" ? "promedio" : "";
+  const nombre = vista ? "Promedio de incidencias por ruta" : NOMBRES_KPI[kpi] ?? kpi;
 
   const cargar = useCallback(async () => {
     const consulta = ++ultima.current;
@@ -220,7 +221,7 @@ export default function DetalleKpiPage({ area }) {
   }, [cargar, nombre]);
 
   function cambiarPeriodo(p) {
-    setParams(Object.fromEntries(Object.entries({ ...p, chofer, vehiculo }).filter(([, v]) => v)));
+    setParams(Object.fromEntries(Object.entries({ ...p, chofer, vehiculo, vista }).filter(([, v]) => v)));
   }
 
   const TABLAS_LOGISTICA = { TIEMPO_ATENCION: TablaSolicitudes, ENTREGAS_A_TIEMPO: TablaEntregas, INCIDENCIAS_RUTA: TablaIncidencias };
@@ -251,7 +252,7 @@ export default function DetalleKpiPage({ area }) {
       {datos?.disponible && (
         <>
           <div className="dash-cifras">
-            <div className="dash-cifra"><span>Valor del KPI</span><strong>{formatearKpi(datos.valor, datos.unidad)}</strong></div>
+            <div className="dash-cifra"><span>{vista ? "Promedio por ruta" : "Valor del KPI"}</span><strong>{formatearKpi(vista ? datos.incidencias_por_ruta?.promedio : datos.valor, vista ? "incidencias/ruta" : datos.unidad)}</strong></div>
             <div className="dash-cifra"><span>Registros</span><strong>{formato.format(datos.registros.length)}</strong></div>
           </div>
           {datos.registros.length === 0

@@ -1,3 +1,4 @@
+import { prepararExportacionKpis, DatosExportacionKpis } from './exportacion-kpis';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { FiltroDashboardDto, FiltroRankingDto, FiltroSerieSemanalDto } from './dto/filtro-dashboard.dto';
@@ -7,7 +8,7 @@ import { calcularComparacionPeriodo, calcularPeriodoAnterior } from './periodo-a
 import { generarRangoSemanas } from './serie-semanal';
 import { calcularUsoCapacidad, FilaUsoCapacidad } from './uso-capacidad';
 import {
-  agruparPorRecurso, calcularEntregasATiempo, calcularIncidenciasRuta, deRecurso,
+  agruparPorRecurso, calcularEntregasATiempo, calcularIncidenciasRuta, calcularPromedioIncidenciasRuta, deRecurso,
   FilaEntrega, FilaIncidenciasRuta, ZONA_HORARIA_NEGOCIO,
 } from './kpis-recurso';
 import { AvisoKpiResponse, AvisosSinLeerResponse, DetalleKpiResponse, RankingKpisResponse, KpisSemaforoResponse, MetaKpiResponse, SerieSemanalKpiResponse } from './dashboard.interface';
@@ -142,6 +143,7 @@ export class DashboardService {
       tiempo_atencion: tiempoAtencion,
       entregas_a_tiempo: calcularEntregasATiempo(entregasFilas),
       incidencias_ruta: calcularIncidenciasRuta(incidenciasFilas),
+      incidencias_por_ruta: calcularPromedioIncidenciasRuta(incidenciasFilas),
     };
   }
 
@@ -521,7 +523,7 @@ export class DashboardService {
     return null;
   }
 
-  async obtenerKpisConSemaforo(filtro: FiltroDashboardDto = {}): Promise<KpisSemaforoResponse> {
+  async obtenerKpisConSemaforo(filtro: FiltroDashboardDto = {}, registrarAvisos = true): Promise<KpisSemaforoResponse> {
     const metas = await this.listarMetas();
     const { fechaDesde, fechaHasta, strDesde, strHasta } = this.parsearFechas(filtro);
     const conPeriodo = Boolean(fechaDesde || fechaHasta);
@@ -541,7 +543,7 @@ export class DashboardService {
           { umbralAmarilloPct: m.umbralAmarilloPct, umbralRojoPct: m.umbralRojoPct },
           m.sentido,
         );
-        if (!conPeriodo) {
+        if (!conPeriodo && registrarAvisos) {
           await this.registrarAvisoSiCambioARojo(m.kpi, valor, m.meta, color);
         }
         const base = {
@@ -570,6 +572,12 @@ export class DashboardService {
       }),
     );
     return { kpis };
+  }
+
+  // ABC-516: solo lectura, incluso en todo el historial; exportar no genera avisos.
+  async obtenerDatosExportacion(filtro: FiltroDashboardDto = {}): Promise<DatosExportacionKpis> {
+    const { kpis } = await this.obtenerKpisConSemaforo(filtro, false);
+    return prepararExportacionKpis('logistica', filtro, kpis);
   }
 
   // ===== ABC-512: detalle de un KPI =====
@@ -619,6 +627,7 @@ export class DashboardService {
         ...base,
         unidad: 'por 100',
         valor: calcularIncidenciasRuta(filas).por_100,
+        incidencias_por_ruta: calcularPromedioIncidenciasRuta(filas),
         registros: filas.map((f) => ({
           tipo: 'RUTA_INCIDENCIAS' as const,
           id: f.ruta_id,
