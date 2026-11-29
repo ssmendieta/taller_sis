@@ -8,7 +8,7 @@ import { calcularComparacionPeriodo, calcularPeriodoAnterior } from './periodo-a
 import { generarRangoSemanas } from './serie-semanal';
 import { calcularUsoCapacidad, FilaUsoCapacidad } from './uso-capacidad';
 import {
-  agruparPorRecurso, calcularEntregasATiempo, calcularIncidenciasRuta, deRecurso,
+  agruparPorRecurso, calcularEntregasATiempo, calcularIncidenciasRuta, calcularPromedioIncidenciasRuta, deRecurso,
   FilaEntrega, FilaIncidenciasRuta, ZONA_HORARIA_NEGOCIO,
 } from './kpis-recurso';
 import { AvisoKpiResponse, AvisosSinLeerResponse, DetalleKpiResponse, RankingKpisResponse, KpisSemaforoResponse, MetaKpiResponse, SerieSemanalKpiResponse } from './dashboard.interface';
@@ -143,6 +143,7 @@ export class DashboardService {
       tiempo_atencion: tiempoAtencion,
       entregas_a_tiempo: calcularEntregasATiempo(entregasFilas),
       incidencias_ruta: calcularIncidenciasRuta(incidenciasFilas),
+      incidencias_por_ruta: calcularPromedioIncidenciasRuta(incidenciasFilas),
     };
   }
 
@@ -626,6 +627,7 @@ export class DashboardService {
         ...base,
         unidad: 'por 100',
         valor: calcularIncidenciasRuta(filas).por_100,
+        incidencias_por_ruta: calcularPromedioIncidenciasRuta(filas),
         registros: filas.map((f) => ({
           tipo: 'RUTA_INCIDENCIAS' as const,
           id: f.ruta_id,

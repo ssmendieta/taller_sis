@@ -4,6 +4,7 @@ import { formatearKpi } from "../../../services/kpis.js";
 import GraficoBarrasEstado from "./GraficoBarrasEstado.jsx";
 import WidgetUsoCapacidad from "./WidgetUsoCapacidad.jsx";
 import WidgetEntregasATiempo from "./WidgetEntregasATiempo.jsx";
+import WidgetIncidenciasRuta from "./WidgetIncidenciasRuta.jsx";
 import RankingRecursos from "./RankingRecursos.jsx";
 import SelectorPeriodo, { periodoUltimosDias } from "./SelectorPeriodo.jsx";
 import "../../../styles/dashboard-logistica.css";
@@ -120,6 +121,7 @@ export default function WidgetsDashboardLogistica() {
             <GraficoBarrasEstado id="dash-rutas" titulo="Rutas por estado" unidad="rutas" {...series.rutas} />
             <GraficoBarrasEstado id="dash-entregas" titulo="Entregas por estado" unidad="entregas" {...series.entregas} />
             <WidgetEntregasATiempo puntualidad={metricas.entregas_a_tiempo} periodo={periodo} cargando={cargando} />
+            <WidgetIncidenciasRuta datos={metricas.incidencias_por_ruta} periodo={periodo} cargando={cargando} />
             {metricas.uso_capacidad && <WidgetUsoCapacidad uso={metricas.uso_capacidad} periodo={periodo} />}
           </div>
           <RankingRecursos periodo={periodo} />
