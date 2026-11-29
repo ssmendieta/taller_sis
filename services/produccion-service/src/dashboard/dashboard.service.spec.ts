@@ -392,7 +392,8 @@ describe('DashboardService: cumplimiento de fecha (ABC-462)', () => {
     expect(llamada[0]).toContain("estado = 'FINALIZADA'");
     expect(llamada[0]).toContain('finalizada_en IS NOT NULL');
     expect(llamada[0]).toContain('fecha_programada IS NOT NULL');
-    expect(llamada[0]).toContain('finalizada_en::date <= fecha_programada');
+    // ABC-465: el día de finalización se toma en hora de Bolivia, no en UTC.
+    expect(llamada[0]).toContain("(finalizada_en AT TIME ZONE 'America/La_Paz')::date <= fecha_programada");
     expect(llamada[0]).toContain('finalizada_en >= $1');
     expect(llamada[0]).toContain('finalizada_en <= $2');
     expect(llamada[1]).toHaveLength(2);

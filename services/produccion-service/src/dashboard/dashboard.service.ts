@@ -11,6 +11,17 @@ import { EstadoOrden } from '../ordenes/estado-orden.enum';
 import { AvisoKpiResponse, AvisosSinLeerResponse, DetalleKpiResponse, KpisSemaforoResponse, MetaKpiResponse, SerieSemanalKpiResponse } from './dashboard.interface';
 import { MetricasDashboardResponse, DesglosePerdidaMaterial } from './dashboard.interface';
 
+/** Zona horaria del negocio: el día en que se finaliza una orden se toma en hora de Bolivia. */
+export const ZONA_HORARIA_NEGOCIO = 'America/La_Paz';
+
+/**
+ * ABC-462 (corregido en ABC-465): una orden está a tiempo si se finalizó el día de su fecha
+ * requerida o antes, en hora de Bolivia. Sin AT TIME ZONE, PostgreSQL usaría la zona de la
+ * sesión (UTC) y una orden finalizada después de las 20:00 de ese día contaría como tarde.
+ */
+export const SQL_A_TIEMPO_FECHA_REQUERIDA =
+  `(finalizada_en AT TIME ZONE '${ZONA_HORARIA_NEGOCIO}')::date <= fecha_programada`;
+
 /** KPIs que este servicio administra (ABC-495). */
 export const KPIS_DEL_SERVICIO: readonly string[] = ['CUMPLIMIENTO_FECHA', 'TIEMPO_CICLO', 'FPY', 'MERMA'];
 
@@ -378,7 +389,7 @@ export class DashboardService {
     const sql = `
       SELECT
         COUNT(*)::int AS total_finalizadas,
-        COUNT(*) FILTER (WHERE finalizada_en::date <= fecha_programada)::int AS a_tiempo
+        COUNT(*) FILTER (WHERE ${SQL_A_TIEMPO_FECHA_REQUERIDA})::int AS a_tiempo
       FROM ordenes_produccion
       WHERE ${condiciones.join(' AND ')}
     `;
@@ -773,7 +784,7 @@ export class DashboardService {
       this.dataSource.query(
         `SELECT id::text AS id, codigo, estado, finalizada_en,
                 TO_CHAR(fecha_programada, 'YYYY-MM-DD') AS fecha_programada,
-                (finalizada_en::date <= fecha_programada) AS a_tiempo
+                (${SQL_A_TIEMPO_FECHA_REQUERIDA}) AS a_tiempo
            FROM ordenes_produccion
           WHERE ${condiciones.join(' AND ')}
           ORDER BY finalizada_en, id`,
