@@ -1,5 +1,5 @@
-import { obtenerDetalleKpiProduccion, obtenerKpisProduccion } from "./dashboardService.js";
-import { obtenerDetalleKpiLogistica, obtenerKpisLogistica } from "./dashboardLogisticaService.js";
+import { obtenerDetalleKpiProduccion, obtenerKpisProduccion, obtenerMetasKpiProduccion, obtenerSerieSemanalProduccion } from "./dashboardService.js";
+import { obtenerDetalleKpiLogistica, obtenerKpisLogistica, obtenerMetasKpiLogistica, obtenerSerieSemanalLogistica } from "./dashboardLogisticaService.js";
 import { PERMISO_CONSULTAR_RUTAS } from "./historialLogisticoService.js";
 
 export const NOMBRES_KPI = {
@@ -20,12 +20,18 @@ export const AREAS_KPI = {
     tablero: "/produccion/dashboard",
     listar: obtenerKpisProduccion,
     detalle: obtenerDetalleKpiProduccion,
+    serie: obtenerSerieSemanalProduccion,
+    metas: obtenerMetasKpiProduccion,
+    kpis: ["CUMPLIMIENTO_FECHA", "TIEMPO_CICLO", "FPY", "MERMA"],
   },
   logistica: {
     permiso: PERMISO_CONSULTAR_RUTAS,
     tablero: "/logistica/dashboard",
     listar: obtenerKpisLogistica,
     detalle: obtenerDetalleKpiLogistica,
+    serie: obtenerSerieSemanalLogistica,
+    metas: obtenerMetasKpiLogistica,
+    kpis: ["TIEMPO_ATENCION", "ENTREGAS_A_TIEMPO", "INCIDENCIAS_RUTA", "USO_CAPACIDAD"],
   },
 };
 

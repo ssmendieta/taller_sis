@@ -32,6 +32,7 @@ const vista = (props = {}) => React.createElement(MemoryRouter, null, React.crea
 const montar = async (props) => act(async () => { root = Renderer.create(vista(props)); });
 const texto = () => JSON.stringify(root.toJSON());
 const comparacion = (extra) => ({ ...indicador().comparacion, ...extra });
+const enlaceDetalle = () => root.root.findAllByType('a').find(a => a.props['aria-label']?.startsWith('Ver detalle'));
 
 test('ABC-505: consulta el periodo con Bearer y conserva meta, semáforo y periodo del detalle', async () => {
   await montar();
@@ -40,7 +41,7 @@ test('ABC-505: consulta el periodo con Bearer y conserva meta, semáforo y perio
   assert.deepEqual(Object.fromEntries(llamadas[0].url.searchParams), periodo);
   assert.equal(llamadas[0].opciones.headers.Authorization, 'Bearer token-prueba');
   for (const valor of ['80%', 'Meta: 90%', 'Mejora', '+5 puntos porcentuales', '+6,67%', '01/11/2026 al 07/11/2026']) assert.ok(texto().includes(valor), valor);
-  assert.equal(root.root.findByType('a').props.href, '/produccion/kpis/FPY?desde=2026-11-08&hasta=2026-11-14');
+  assert.equal(enlaceDetalle().props.href, '/produccion/kpis/FPY?desde=2026-11-08&hasta=2026-11-14');
   assert.ok(texto().includes('ts-badge--ROJO')); // Mejoró frente al anterior, aunque sigue fuera de meta.
 });
 test('un descenso en horas mejora y una subida en porcentaje puede empeorar: manda el sentido del backend', async () => {
@@ -111,7 +112,7 @@ test('el rango manual rechaza fechas invertidas y aplica un periodo válido al d
   await aplicar(); assert.equal(llamadas.length, 1); assert.match(texto(), /no puede ser posterior/);
   await cambiar('kpis-produccion-hasta', '2026-11-20'); await aplicar();
   assert.deepEqual(Object.fromEntries(llamadas.at(-1).url.searchParams), { desde: '2026-11-15', hasta: '2026-11-20' });
-  assert.match(root.root.findByType('a').props.href, /desde=2026-11-15&hasta=2026-11-20/);
+  assert.match(enlaceDetalle().props.href, /desde=2026-11-15&hasta=2026-11-20/);
 });
 test('las flechas indican subida o bajada; texto y color conservan el sentido del KPI', async () => {
   responder = () => Response.json({ kpis: [indicador({ kpi: 'TIEMPO_CICLO', unidad: 'horas', valor: 10,

@@ -53,6 +53,13 @@
 .dash-cifra .dash-variacion--MEJORA { color: var(--ts-success); }
 .dash-cifra .dash-variacion--EMPEORA { color: var(--ts-danger); }
 .dash-cifra .dash-variacion span { color: inherit; font-size: inherit; }
+.dash-tendencia-grafico { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.dash-tendencia-grafico svg { display: block; width: 100%; height: auto; background: #fff; border: 1px solid var(--ts-border-soft); border-radius: 8px; }
+.dash-tendencia-grafico svg text { fill: var(--ts-muted); font-size: 12px; }
+.dash-tendencia-rejilla { stroke: var(--ts-border-soft); stroke-width: 1; }
+.dash-tendencia-linea { stroke: var(--ts-accent); stroke-width: 2.5; }
+.dash-tendencia-punto { fill: var(--ts-accent); }
+.dash-tendencia-meta line { stroke: var(--ts-ink, #374151); stroke-width: 2; }
 
 /* ABC-423 y ABC-430: uso de capacidad y ranking de choferes y vehículos. */
 .dash-nota { margin: 0; font-size: .76rem; color: var(--ts-muted); }

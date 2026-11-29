@@ -65,6 +65,16 @@ export async function obtenerKpisProduccion(filtros = {}) {
   return await response.json();
 }
 
+// ABC-509: semanas calendario y valores calculados por ABC-508; null conserva el hueco.
+export async function obtenerSerieSemanalProduccion(kpi, filtros = {}) {
+  const params = new URLSearchParams();
+  for (const campo of ["semanas", "hasta"]) if (filtros[campo]) params.set(campo, filtros[campo]);
+  const consulta = params.toString();
+  const response = await fetch(`${apiConfig.apiUrl}/api/produccion/dashboard/kpis/${encodeURIComponent(kpi)}/serie-semanal${consulta ? `?${consulta}` : ""}`, { headers: encabezados() });
+  await exigirOk(response, "No se pudo cargar la tendencia semanal de Producción.");
+  return response.json();
+}
+
 export async function obtenerMetasKpiProduccion() {
   const response = await fetch(`${apiConfig.apiUrl}/api/produccion/dashboard/kpis/metas`, { headers: encabezados() });
   await exigirOk(response, "No se pudieron cargar las metas de Producción.");

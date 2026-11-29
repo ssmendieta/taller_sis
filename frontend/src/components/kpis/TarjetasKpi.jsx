@@ -75,6 +75,7 @@ export default function TarjetasKpi({ area, periodo: periodoExterno }) {
               <BadgeSemaforo color={k.color} />
               {comparar && periodo.desde && periodo.hasta && <ComparacionKpi kpi={k} />}
               <Link to={`/${area}/kpis/${k.kpi}${sufijo}`} aria-label={`Ver detalle de ${NOMBRES_KPI[k.kpi] ?? k.kpi}`}>Ver detalle</Link>
+              <Link to={`/${area}/kpis/${k.kpi}/tendencia${periodo.hasta ? `?${new URLSearchParams({ hasta: periodo.hasta })}` : ""}`}>Ver tendencia semanal</Link>
             </li>
           ))}
         </ul>

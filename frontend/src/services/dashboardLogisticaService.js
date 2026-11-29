@@ -65,6 +65,16 @@ export async function obtenerKpisLogistica(filtros = {}) {
   return await response.json();
 }
 
+// ABC-509: consume la serie semanal real de ABC-508.
+export async function obtenerSerieSemanalLogistica(kpi, filtros = {}) {
+  const params = new URLSearchParams();
+  for (const campo of ["semanas", "hasta"]) if (filtros[campo]) params.set(campo, filtros[campo]);
+  const consulta = params.toString();
+  const response = await fetch(`${apiConfig.apiUrl}/api/logistica/dashboard/kpis/${encodeURIComponent(kpi)}/serie-semanal${consulta ? `?${consulta}` : ""}`, { headers: encabezados() });
+  await exigirOk(response, "No se pudo cargar la tendencia semanal de Logística.");
+  return response.json();
+}
+
 export async function obtenerMetasKpiLogistica() {
   const response = await fetch(`${apiConfig.apiUrl}/api/logistica/dashboard/kpis/metas`, { headers: encabezados() });
   await exigirOk(response, "No se pudieron cargar las metas de Logística.");
