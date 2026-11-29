@@ -55,11 +55,24 @@ export async function obtenerMetricasDashboardLogistica(filtros = {}) {
   return await response.json();
 }
 
-// ABC-497: valor, meta y color del semáforo de cada KPI (todo el historial).
-export async function obtenerKpisLogistica() {
-  const response = await fetch(`${apiConfig.apiUrl}/api/logistica/dashboard/kpis`, { headers: encabezados() });
+// ABC-504/505: misma consulta y rango para valor, semáforo y comparación.
+export async function obtenerKpisLogistica(filtros = {}) {
+  const params = new URLSearchParams();
+  for (const campo of ["desde", "hasta"]) if (filtros?.[campo]) params.set(campo, filtros[campo]);
+  const consulta = params.toString();
+  const response = await fetch(`${apiConfig.apiUrl}/api/logistica/dashboard/kpis${consulta ? `?${consulta}` : ""}`, { headers: encabezados() });
   await exigirOk(response, "Error al obtener los KPIs.");
   return await response.json();
+}
+
+// ABC-509: consume la serie semanal real de ABC-508.
+export async function obtenerSerieSemanalLogistica(kpi, filtros = {}) {
+  const params = new URLSearchParams();
+  for (const campo of ["semanas", "hasta"]) if (filtros[campo]) params.set(campo, filtros[campo]);
+  const consulta = params.toString();
+  const response = await fetch(`${apiConfig.apiUrl}/api/logistica/dashboard/kpis/${encodeURIComponent(kpi)}/serie-semanal${consulta ? `?${consulta}` : ""}`, { headers: encabezados() });
+  await exigirOk(response, "No se pudo cargar la tendencia semanal de Logística.");
+  return response.json();
 }
 
 export async function obtenerMetasKpiLogistica() {
