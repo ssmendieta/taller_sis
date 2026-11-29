@@ -79,11 +79,11 @@ export async function consultarRecursosLogisticos(
 export const PERMISO_GESTIONAR_RUTAS = "logistica.rutas.gestionar";
 export const MAX_OBSERVACION_RUTA = 500;
 
-async function accionRuta(url, rutaId, observacion, mensaje) {
+async function accionRuta(url, rutaId, observacion, mensaje, extra = {}) {
   const response = await fetch(url, {
     method: "POST",
     headers: { ...encabezados(), "Content-Type": "application/json" },
-    body: JSON.stringify({ observacion: observacion?.trim() || null }),
+    body: JSON.stringify({ observacion: observacion?.trim() || null, ...extra }),
   });
   await exigirOk(response, mensaje);
   const ruta = await response.json();
@@ -100,10 +100,11 @@ export function despacharRuta(rutaId, observacion) {
   );
 }
 
-export function registrarEntrega(rutaId, paradaId, observacion) {
+export function registrarEntrega(rutaId, paradaId, observacion, motivoRetraso) {
   return accionRuta(
     `${apiConfig.gatewayUrl}/api/logistica/rutas/${encodeURIComponent(rutaId)}/paradas/${encodeURIComponent(paradaId)}/entrega`,
-    rutaId, observacion, "No se pudo registrar la entrega."
+    rutaId, observacion, "No se pudo registrar la entrega.",
+    motivoRetraso?.trim() ? { motivoRetraso: motivoRetraso.trim() } : {}
   );
 }
 

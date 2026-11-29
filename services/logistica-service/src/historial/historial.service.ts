@@ -100,7 +100,8 @@ export class HistorialService {
     if (!ruta) throw new NotFoundException('Ruta no encontrada');
 
     const paradas = await manager.query(
-      `SELECT id::text AS id, secuencia, destino, estado_entrega, entrega_actualizada_en, entregada_en, entrega_observacion
+      `SELECT id::text AS id, secuencia, destino, estado_entrega, entrega_actualizada_en, entregada_en, entrega_observacion,
+              entrega_usuario_id::text AS entrega_usuario_id, diferencia_minutos, motivo_retraso
          FROM rutas_paradas
         WHERE ruta_id = $1
         ORDER BY secuencia, id`,
@@ -178,6 +179,9 @@ export class HistorialService {
         estadoEntrega: parada.estado_entrega as EstadoEntrega,
         entregaActualizadaEn: fecha(parada.entrega_actualizada_en),
         entregadaEn: fecha(parada.entregada_en),
+        entregaUsuarioId: parada.entrega_usuario_id ?? null,
+        diferenciaMinutos: parada.diferencia_minutos == null ? null : Number(parada.diferencia_minutos),
+        motivoRetraso: parada.motivo_retraso ?? null,
         entregaObservacion: parada.entrega_observacion ?? null,
         boletas: [...(boletasPorParada.get(parada.id)?.values() ?? [])],
       })),

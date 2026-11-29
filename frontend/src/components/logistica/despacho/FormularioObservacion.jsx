@@ -4,8 +4,9 @@ import { MAX_OBSERVACION_RUTA } from "../../../services/logisticaService.js";
 // ABC-377: observación opcional y botón de confirmación. El botón se desactiva
 // mientras se envía y la referencia bloquea un segundo clic antes de que React
 // vuelva a pintar, así una acción no se envía dos veces.
-export default function FormularioObservacion({ id, etiqueta, accion, accionEnCurso, ayuda, onEnviar, onCancelar }) {
+export default function FormularioObservacion({ id, etiqueta, accion, accionEnCurso, ayuda, onEnviar, onCancelar, pedirMotivoRetraso = false }) {
   const [observacion, setObservacion] = useState("");
+  const [motivoRetraso, setMotivoRetraso] = useState("");
   const [enviando, setEnviando] = useState(false);
   const enCurso = useRef(false);
 
@@ -15,7 +16,8 @@ export default function FormularioObservacion({ id, etiqueta, accion, accionEnCu
     enCurso.current = true;
     setEnviando(true);
     try {
-      await onEnviar(observacion);
+      if (pedirMotivoRetraso) await onEnviar(observacion, motivoRetraso);
+      else await onEnviar(observacion);
     } finally {
       enCurso.current = false;
       setEnviando(false);
@@ -32,6 +34,16 @@ export default function FormularioObservacion({ id, etiqueta, accion, accionEnCu
           {ayuda ? `${ayuda} ` : ""}{observacion.length}/{MAX_OBSERVACION_RUTA} caracteres.
         </p>
       </div>
+      {pedirMotivoRetraso && <div className="ts-field">
+        <label htmlFor={`${id}-motivo-retraso`}>Motivo del retraso</label>
+        <textarea id={`${id}-motivo-retraso`} rows={2} maxLength={MAX_OBSERVACION_RUTA} value={motivoRetraso}
+          disabled={enviando} onChange={(evento) => setMotivoRetraso(evento.target.value)}
+          aria-describedby={`${id}-ayuda-retraso`} />
+        <p className="ts-field-help" id={`${id}-ayuda-retraso`}>
+          Obligatorio si la entrega supera el umbral de retraso. La hora real se registra automáticamente.
+          {` ${motivoRetraso.length}/${MAX_OBSERVACION_RUTA} caracteres.`}
+        </p>
+      </div>}
       <div className="ts-btn-group">
         <button type="submit" className="ts-btn ts-btn-primary" disabled={enviando}>
           {enviando ? accionEnCurso : accion}

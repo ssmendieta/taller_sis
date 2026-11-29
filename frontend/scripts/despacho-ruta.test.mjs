@@ -8,7 +8,7 @@ import { createServer } from 'vite';
 // PRUEBA SIMULADA (ABC-377): la API de Logística es un fetch en memoria que aplica
 // las reglas de ABC-376 (despacho, entrega por parada, 409 y cierre de la ruta).
 // La página, sus componentes y el servicio se cargan sin modificar.
-let vite, Pagina, root, llamadas, ruta, boletasAnuladas, retenerPost;
+let vite, Pagina, EstadoParada, root, llamadas, ruta, boletasAnuladas, retenerPost, exigirMotivo;
 const originales = Object.fromEntries(['fetch', 'document', 'sessionStorage', 'localStorage'].map((k) => [k, globalThis[k]]));
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const GESTION = ['logistica.rutas.consultar', 'logistica.rutas.gestionar', 'logistica.boletas.consultar'];
@@ -16,7 +16,8 @@ const GESTION = ['logistica.rutas.consultar', 'logistica.rutas.gestionar', 'logi
 function rutaInicial(estado = 'PLANIFICADA') {
   const parada = (id, secuencia, destino, boletaIds) => ({
     id, rutaId: '9', secuencia, destino, estadoEntrega: 'PENDIENTE', entregaActualizadaEn: null, entregaUsuarioId: null,
-    entregaObservacion: null, boletas: boletaIds.map((boletaId) => ({ id: `d${boletaId}`, paradaId: id, boletaId })),
+    entregaObservacion: null, entregadaEn: null, diferenciaMinutos: null, motivoRetraso: null,
+    boletas: boletaIds.map((boletaId) => ({ id: `d${boletaId}`, paradaId: id, boletaId })),
   });
   return {
     id: '9', fechaProgramada: '2026-11-10', vehiculoExternoId: 'VEH-01', choferExternoId: 'CHO-12', estado,
@@ -27,6 +28,9 @@ function rutaInicial(estado = 'PLANIFICADA') {
 
 function api(path, metodo, cuerpo) {
   if (metodo === 'GET' && path === '/api/logistica/rutas/9') return json(ruta);
+  if (metodo === 'GET' && path === '/api/logistica/historial/rutas/9') {
+    return json({ ruta, paradas: ruta.paradas.map((p) => ({ ...p, boletas: [] })), lotes: [], incidencias: [], reprogramaciones: [] });
+  }
   if (metodo === 'GET' && path === '/api/logistica/rutas/9/incidencias') {
     return json({ rutaId: '9', fechaOriginal: ruta.fechaProgramada, fechaProgramada: ruta.fechaProgramada, incidencias: [], reprogramaciones: [] });
   }
@@ -43,7 +47,10 @@ function api(path, metodo, cuerpo) {
     if (parada.estadoEntrega !== 'PENDIENTE') return json({ message: `La entrega ya está en estado ${parada.estadoEntrega}` }, 409);
     const anuladas = parada.boletas.map((b) => b.boletaId).filter((b) => boletasAnuladas.includes(b));
     if (anuladas.length) return json({ message: `No se pueden entregar boletas anuladas o no emitidas: ${anuladas.map((b) => `${b} (ANULADA)`).join(', ')}` }, 409);
-    Object.assign(parada, { estadoEntrega: 'ENTREGADA', entregaActualizadaEn: '2026-11-10T15:05:00.000Z', entregaUsuarioId: '42', entregaObservacion: cuerpo.observacion });
+    if (exigirMotivo && !cuerpo.motivoRetraso) return json({ message: 'La entrega tiene 60 min de retraso (umbral 30 min): indica el motivo del retraso' }, 400);
+    Object.assign(parada, { estadoEntrega: 'ENTREGADA', entregaActualizadaEn: '2026-11-10T15:05:00.000Z',
+      entregadaEn: '2026-11-10T15:05:00.000Z', diferenciaMinutos: exigirMotivo ? 60 : 0,
+      motivoRetraso: cuerpo.motivoRetraso ?? null, entregaUsuarioId: '42', entregaObservacion: cuerpo.observacion });
     if (ruta.paradas.every((p) => p.estadoEntrega !== 'PENDIENTE')) Object.assign(ruta, { estado: 'COMPLETADA', completadaEn: '2026-11-10T15:05:00.000Z' });
     return json(ruta, 201);
   }
@@ -57,6 +64,7 @@ before(async () => {
       if (id.replaceAll('\\', '/').endsWith('/context/SesionContext.jsx')) return 'export function useSesion(){return {usuario: globalThis.__usuarioDespacho};}';
     } }] });
   ({ default: Pagina } = await vite.ssrLoadModule('/src/pages/RutaDetallePage.jsx'));
+  ({ default: EstadoParada } = await vite.ssrLoadModule('/src/components/logistica/despacho/EstadoEntregaParada.jsx'));
 });
 
 beforeEach(() => {
@@ -64,6 +72,7 @@ beforeEach(() => {
   ruta = rutaInicial();
   boletasAnuladas = [];
   retenerPost = null;
+  exigirMotivo = false;
   globalThis.document = { title: '' };
   globalThis.sessionStorage = { getItem: (k) => (k === 'accessToken' ? 'token-prueba' : null) };
   globalThis.localStorage = { getItem: () => null };
@@ -240,4 +249,58 @@ test('la notificación a Inventarios se muestra aparte del estado de entrega', a
   const panel = root.root.find((n) => n.props?.['aria-labelledby'] === 'ruta-inventarios-titulo');
   assert.match(textoDe(panel.children.map((h) => h)), /Notificación a Inventarios/);
   assert.match(texto(), /despachar o entregar no confirma movimientos de inventario/);
+});
+
+test('ABC-457: permite corregir una entrega tardía con motivo y conserva la observación', async () => {
+  ruta = rutaInicial('DESPACHADA'); exigirMotivo = true; await montar();
+  await abrirEntrega(1); await escribir('entrega-observacion-10', 'Recibió Ana');
+  await enviarFormulario('entrega-observacion-10');
+  assert.match(texto(), /indica el motivo del retraso/);
+  assert.equal(campo('entrega-observacion-10').props.value, 'Recibió Ana');
+  assert.equal(ruta.paradas[0].estadoEntrega, 'PENDIENTE');
+  await escribir('entrega-observacion-10-motivo-retraso', '  Cierre de vía  ');
+  await enviarFormulario('entrega-observacion-10');
+  assert.deepEqual(posts().at(-1).cuerpo, { observacion: 'Recibió Ana', motivoRetraso: 'Cierre de vía' });
+  assert.match(texto(), /Hora real: 10\/11\/2026 11:05/);
+  assert.match(texto(), /60 min de retraso/); assert.match(texto(), /Motivo: Cierre de vía/);
+  assert.equal(botones('Registrar entrega de la parada 1').length, 0);
+});
+
+test('ABC-457: solo lectura muestra la hora real aunque la fecha de actualización sea distinta', async () => {
+  globalThis.__usuarioDespacho = { id: '5', permisos: ['logistica.rutas.consultar'] };
+  ruta = rutaInicial('COMPLETADA');
+  Object.assign(ruta.paradas[0], { estadoEntrega: 'ENTREGADA', entregadaEn: '2026-11-10T15:05:00Z',
+    entregaActualizadaEn: '2026-11-11T18:00:00Z', diferenciaMinutos: 0, entregaUsuarioId: '42' });
+  await montar(); assert.match(texto(), /Hora real: 10\/11\/2026 11:05/);
+  assert.match(texto(), /A tiempo \(0 min\)/); assert.equal(botones('Confirmar entrega').length, 0);
+  assert.equal(root.root.findAllByType('textarea').length, 0);
+});
+
+test('ABC-457: una entrega sin hora real no usa la fecha de actualización como sustituto', async () => {
+  ruta = rutaInicial('COMPLETADA');
+  Object.assign(ruta.paradas[0], { estadoEntrega: 'ENTREGADA', entregaActualizadaEn: '2026-11-10T15:05:00Z' });
+  await montar(); assert.match(texto(), /Hora real no registrada/);
+  assert.doesNotMatch(texto(), /Hora real: 10\/11\/2026/);
+});
+
+test('ABC-457: anticipación, cero y retraso se muestran sin confundir null con cero', async () => {
+  for (const [valor, esperado] of [[-15, /15 min de anticipación/], [0, /A tiempo \(0 min\)/], [9, /9 min de retraso/], [null, /Hora real/]]) {
+    await act(async () => { root = Renderer.create(React.createElement(EstadoParada, { parada: {
+      estadoEntrega: 'ENTREGADA', entregadaEn: '2026-11-10T15:05:00Z', diferenciaMinutos: valor,
+    } })); });
+    assert.match(texto(), esperado);
+    if (valor === null) assert.doesNotMatch(texto(), /A tiempo \(0 min\)/);
+    await act(async () => root.unmount()); root = null;
+  }
+});
+
+test('ABC-457: un doble envío de entrega no duplica y desactiva el motivo durante la petición', async () => {
+  ruta = rutaInicial('DESPACHADA'); let liberar;
+  retenerPost = new Promise((resolve) => { liberar = resolve; });
+  await montar(); await abrirEntrega(1); await escribir('entrega-observacion-10-motivo-retraso', 'Tráfico');
+  const formulario = root.root.find((n) => n.type === 'form' && n.findAll((h) => h.props.id === 'entrega-observacion-10').length > 0);
+  let primero; act(() => { primero = formulario.props.onSubmit(evento); formulario.props.onSubmit(evento); });
+  assert.equal(campo('entrega-observacion-10-motivo-retraso').props.disabled, true);
+  assert.equal(campo('entrega-observacion-10-motivo-retraso').props.maxLength, 500);
+  await act(async () => { liberar(); await primero; }); assert.equal(posts().length, 1);
 });

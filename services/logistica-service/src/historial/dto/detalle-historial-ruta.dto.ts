@@ -18,6 +18,9 @@ export interface DetalleParadaRutaDto {
   entregaActualizadaEn: string | null;
   // ABC-454: hora real de entrega; null si la parada no está entregada.
   entregadaEn: string | null;
+  entregaUsuarioId: string | null;
+  diferenciaMinutos: number | null;
+  motivoRetraso: string | null;
   entregaObservacion: string | null;
   boletas: DetalleBoletaRutaDto[];
 }
