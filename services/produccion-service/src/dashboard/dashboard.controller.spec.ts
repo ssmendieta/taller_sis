@@ -62,6 +62,13 @@ describe('DashboardController (ABC-324)', () => {
       total_finalizadas: 1,
       unidad: '%',
     },
+    merma: {
+      porcentaje: null,
+      materiales_con_consumo: 0,
+      materiales_sin_consumo: 0,
+      por_material: [],
+      unidad: '%',
+    },
   };
 
   beforeEach(() => {

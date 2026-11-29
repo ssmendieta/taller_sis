@@ -1,3 +1,7 @@
+import type { MermaMaterial, MermaResponse } from './merma';
+
+export type { MermaMaterial, MermaResponse };
+
 export interface DesglosePerdidaMaterial {
   material_id: string;
   material_codigo: string;
@@ -69,6 +73,8 @@ export interface MetricasDashboardResponse {
     total_finalizadas: number;
     unidad: '%';
   };
+  /** ABC-474: merma de materia prima / consumo real del periodo, en %. null = sin consumo (sin datos). */
+  merma: MermaResponse;
 }
 
 // ABC-495: metas de KPI y semáforo.

@@ -828,3 +828,124 @@ describe('DashboardService: serie semanal (ABC-508)', () => {
     expect(serie.puntos.every((p) => p.valor === null)).toBe(true);
   });
 });
+
+describe('ABC-474: merma de materia prima frente al consumo real (ABC-419)', () => {
+  const SQL_MERMA = "'PERDIDA' AS origen";
+  const fila = (origen: 'PERDIDA' | 'CONSUMO', material: string, cantidad: string, unidad = 'kg') => ({
+    origen, material_id: material, material_codigo: `MP-${material}`, material_nombre: `Material ${material}`, unidad, cantidad,
+  });
+  const crear = (filas: unknown[]) => {
+    const query = jest.fn(async (sql: string, _params?: unknown[]) => (sql.includes(SQL_MERMA) ? filas : []));
+    return { service: new DashboardService({ query } as unknown as DataSource), query };
+  };
+  const merma = async (filas: unknown[], filtro = {}) => (await crear(filas).service.obtenerMetricas(filtro)).merma;
+
+  it('con pérdidas: merma / consumo real del periodo', async () => {
+    // 5 kg perdidos de 100 kg consumidos = 5 %.
+    expect(await merma([fila('PERDIDA', '1', '5.0000'), fila('CONSUMO', '1', '100.0000')])).toEqual({
+      porcentaje: 5,
+      materiales_con_consumo: 1,
+      materiales_sin_consumo: 0,
+      por_material: [{
+        material_id: '1', material_codigo: 'MP-1', material_nombre: 'Material 1', magnitud: 'MASA',
+        unidad: 'kg', perdida: 5, consumo: 100, porcentaje: 5, motivo: null,
+      }],
+      unidad: '%',
+    });
+  });
+
+  it('suma las pérdidas y consumos de varios materiales de la misma magnitud', async () => {
+    const m = await merma([
+      fila('PERDIDA', '1', '5'), fila('CONSUMO', '1', '100'),
+      fila('PERDIDA', '2', '3'), fila('CONSUMO', '2', '60'),
+    ]);
+    expect(m.porcentaje).toBe(5);
+    expect(m.materiales_con_consumo).toBe(2);
+    // (2 + 1) / (40 + 80) = 2.5 %, no el promedio de 5 % y 1.25 % (3.13 %).
+    expect((await merma([
+      fila('PERDIDA', '1', '2'), fila('CONSUMO', '1', '40'),
+      fila('PERDIDA', '2', '1'), fila('CONSUMO', '2', '80'),
+    ])).porcentaje).toBe(2.5);
+  });
+
+  it('sin pérdidas: 0 %, que es un valor válido y no "sin datos"', async () => {
+    const m = await merma([fila('CONSUMO', '1', '100')]);
+    expect(m.porcentaje).toBe(0);
+    expect(m.por_material[0]).toMatchObject({ perdida: 0, consumo: 100, porcentaje: 0 });
+  });
+
+  it('sin consumo: "sin datos" (null), sin dividir por cero', async () => {
+    expect(await merma([])).toEqual({
+      porcentaje: null, materiales_con_consumo: 0, materiales_sin_consumo: 0, por_material: [], unidad: '%',
+    });
+    // Hay pérdidas pero ningún consumo: tampoco se divide.
+    const m = await merma([fila('PERDIDA', '1', '5')]);
+    expect(m.porcentaje).toBeNull();
+    expect(m.materiales_sin_consumo).toBe(1);
+    expect(m.por_material[0]).toMatchObject({ perdida: 5, consumo: 0, porcentaje: null, motivo: 'SIN_CONSUMO' });
+  });
+
+  it('una pérdida sin consumo comparable no altera la merma de los demás materiales', async () => {
+    const m = await merma([fila('PERDIDA', '1', '5'), fila('CONSUMO', '1', '100'), fila('PERDIDA', '2', '50')]);
+    expect(m.porcentaje).toBe(5);
+    expect(m.por_material.map((x) => [x.material_id, x.porcentaje, x.motivo])).toEqual([['1', 5, null], ['2', null, 'SIN_CONSUMO']]);
+  });
+
+  it('unidades compatibles: convierte g a kg, ml a l, cm a m y docena a unidades', async () => {
+    // 500 g perdidos de 10 kg consumidos = 5 %.
+    expect((await merma([fila('PERDIDA', '1', '500', 'g'), fila('CONSUMO', '1', '10', 'kg')])).por_material[0])
+      .toMatchObject({ unidad: 'kg', perdida: 0.5, consumo: 10, porcentaje: 5 });
+    expect((await merma([fila('PERDIDA', '1', '250', 'ml'), fila('CONSUMO', '1', '5', 'l')])).porcentaje).toBe(5);
+    expect((await merma([fila('PERDIDA', '1', '10', 'cm'), fila('CONSUMO', '1', '2', 'm')])).porcentaje).toBe(5);
+    expect((await merma([fila('PERDIDA', '1', '6', 'unidad'), fila('CONSUMO', '1', '10', 'docena')])).porcentaje).toBe(5);
+  });
+
+  it('no suma magnitudes distintas: kg y litros se calculan por separado y se promedian', async () => {
+    // Masa: 5 / 100 = 5 %. Volumen: 2 / 10 = 20 %. KPI = (5 + 20) / 2 = 12.5 %.
+    const m = await merma([
+      fila('PERDIDA', '1', '5', 'kg'), fila('CONSUMO', '1', '100', 'kg'),
+      fila('PERDIDA', '2', '2', 'l'), fila('CONSUMO', '2', '10', 'l'),
+    ]);
+    expect(m.porcentaje).toBe(12.5);
+    expect(m.por_material.map((x) => [x.unidad, x.porcentaje])).toEqual([['l', 20], ['kg', 5]]);
+    // Caja no se convierte a unidades: la pérdida en cajas no tiene consumo comparable.
+    const c = await merma([fila('PERDIDA', '1', '1', 'caja'), fila('CONSUMO', '1', '10', 'unidad')]);
+    expect(c.porcentaje).toBe(0);
+    expect(c.por_material.find((x) => x.unidad === 'caja')).toMatchObject({ motivo: 'SIN_CONSUMO' });
+  });
+
+  it('filtro de periodo: aplica los límites UTC a pérdidas y consumos, incluidos los filtros abiertos', async () => {
+    for (const [filtro, esperado] of [
+      [{}, [null, null]],
+      [{ desde: '2026-11-01', hasta: '2026-11-30' }, [new Date('2026-11-01T00:00:00Z'), new Date('2026-11-30T23:59:59.999Z')]],
+      [{ desde: '2026-11-01' }, [new Date('2026-11-01T00:00:00Z'), null]],
+      [{ hasta: '2026-11-30' }, [null, new Date('2026-11-30T23:59:59.999Z')]],
+    ] as const) {
+      const { service, query } = crear([]);
+      await service.obtenerMetricas(filtro);
+      const [sql, params] = query.mock.calls.find(([s]) => s.includes(SQL_MERMA))!;
+      expect(params).toEqual(esperado);
+      expect(sql).toContain('FROM perdidas_materia_prima p');
+      expect(sql).toContain('FROM consumos_material c');
+      expect(sql).toContain('p.fecha_hora >= $1::timestamptz');
+      expect(sql).toContain('c.fecha_hora <= $2::timestamptz');
+    }
+  });
+
+  it('filtro de periodo inválido (desde > hasta) se rechaza', async () => {
+    await expect(crear([]).service.obtenerMetricas({ desde: '2026-11-30', hasta: '2026-11-01' }))
+      .rejects.toThrow(BadRequestException);
+  });
+
+  it('el semáforo del KPI MERMA usa el mismo valor que el dashboard', async () => {
+    const filas = [fila('PERDIDA', '1', '8'), fila('CONSUMO', '1', '100')];
+    const query = jest.fn(async (sql: string) => {
+      if (sql.includes('FROM metas_kpi')) return [{ kpi: 'MERMA', meta: '5', unidad: '%', sentido: 'MENOR_ES_MEJOR',
+        umbral_amarillo_pct: 10, umbral_rojo_pct: 20, actualizado_en: '2026-11-01T00:00:00Z', actualizado_por: null }];
+      return sql.includes(SQL_MERMA) ? filas : [];
+    });
+    const service = new DashboardService({ query } as unknown as DataSource);
+    expect((await service.obtenerMetricas()).merma.porcentaje).toBe(8);
+    expect((await service.obtenerKpisConSemaforo()).kpis[0]).toMatchObject({ kpi: 'MERMA', valor: 8, color: 'ROJO' });
+  });
+});

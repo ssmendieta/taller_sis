@@ -5,6 +5,7 @@ import { GuardarMetaKpiDto } from './dto/guardar-meta-kpi.dto';
 import { calcularSemaforo } from './semaforo';
 import { calcularComparacionPeriodo, calcularPeriodoAnterior } from './periodo-anterior';
 import { generarRangoSemanas } from './serie-semanal';
+import { calcularMerma, FilaMermaMaterial } from './merma';
 import { EstadoOrden } from '../ordenes/estado-orden.enum';
 import { AvisoKpiResponse, AvisosSinLeerResponse, DetalleKpiResponse, KpisSemaforoResponse, MetaKpiResponse, SerieSemanalKpiResponse } from './dashboard.interface';
 import { MetricasDashboardResponse, DesglosePerdidaMaterial } from './dashboard.interface';
@@ -61,6 +62,7 @@ export class DashboardService {
       fpyRow,
       tiempoCicloRow,
       cumplimientoFechaRow,
+      mermaFilas,
     ] = await Promise.all([
       this.consultarOrdenes(fechaDesde, fechaHasta),
       this.consultarCalidad(fechaDesde, fechaHasta),
@@ -71,6 +73,7 @@ export class DashboardService {
       this.consultarFpy(fechaDesde, fechaHasta),
       this.consultarTiempoCiclo(fechaDesde, fechaHasta),
       this.consultarCumplimientoFecha(fechaDesde, fechaHasta),
+      this.consultarMerma(fechaDesde, fechaHasta),
     ]);
 
     const totalOrdenes = Number(ordenesRow?.total ?? 0);
@@ -165,6 +168,7 @@ export class DashboardService {
       },
       tiempo_ciclo: this.calcularTiempoCiclo(tiempoCicloRow),
       cumplimiento_fecha: this.calcularCumplimientoFecha(cumplimientoFechaRow),
+      merma: calcularMerma(mermaFilas),
     };
   }
 
@@ -468,6 +472,32 @@ export class DashboardService {
     return this.dataSource.query(sql, params);
   }
 
+  /**
+   * ABC-474: pérdidas y consumos reales de materia prima del periodo (por su fecha_hora),
+   * sumados por material y unidad. La comparación en unidades compatibles se hace en merma.ts.
+   */
+  private async consultarMerma(desde: Date | null, hasta: Date | null): Promise<FilaMermaMaterial[]> {
+    const filtro = (alias: string) => `
+      WHERE ($1::timestamptz IS NULL OR ${alias}.fecha_hora >= $1::timestamptz)
+        AND ($2::timestamptz IS NULL OR ${alias}.fecha_hora <= $2::timestamptz)`;
+    const sql = `
+      SELECT 'PERDIDA' AS origen, p.material_id::text AS material_id, m.codigo AS material_codigo,
+             m.nombre AS material_nombre, p.unidad, SUM(p.cantidad)::numeric AS cantidad
+        FROM perdidas_materia_prima p
+        LEFT JOIN materiales m ON m.id = p.material_id
+        ${filtro('p')}
+       GROUP BY p.material_id, m.codigo, m.nombre, p.unidad
+      UNION ALL
+      SELECT 'CONSUMO' AS origen, c.material_id::text AS material_id, m.codigo AS material_codigo,
+             m.nombre AS material_nombre, c.unidad, SUM(c.cantidad)::numeric AS cantidad
+        FROM consumos_material c
+        LEFT JOIN materiales m ON m.id = c.material_id
+        ${filtro('c')}
+       GROUP BY c.material_id, m.codigo, m.nombre, c.unidad
+    `;
+    return (await this.dataSource.query(sql, [desde, hasta])) || [];
+  }
+
   private async consultarObservaciones(desde: Date | null, hasta: Date | null) {
     const params: unknown[] = [];
     let whereClause = '';
@@ -583,6 +613,9 @@ export class DashboardService {
       return this.calcularCumplimientoFecha(
         await this.consultarCumplimientoFecha(rango.desde, rango.hasta),
       ).porcentaje;
+    }
+    if (kpi === 'MERMA') {
+      return calcularMerma(await this.consultarMerma(rango.desde, rango.hasta)).porcentaje;
     }
     return null;
   }
