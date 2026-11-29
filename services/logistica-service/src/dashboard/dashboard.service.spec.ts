@@ -722,3 +722,116 @@ describe('ABC-482: cálculo de entregas a tiempo (ABC-421)', () => {
     expect((await service.obtenerKpisConSemaforo()).kpis[0]).toMatchObject({ kpi: 'ENTREGAS_A_TIEMPO', valor: 50, color: 'ROJO' });
   });
 });
+
+describe('DashboardService: comparación con periodo anterior (ABC-504)', () => {
+  const meta = (kpi: string, sentido: 'MAYOR_ES_MEJOR' | 'MENOR_ES_MEJOR') => ({
+    kpi,
+    meta: '90',
+    unidad: '%',
+    umbral_amarillo_pct: 10,
+    umbral_rojo_pct: 20,
+    sentido,
+    actualizado_en: '2026-11-01T00:00:00Z',
+    actualizado_por: null,
+  });
+
+  it('calcula periodo anterior para los 4 KPIs de logística con mejora, empeoramiento y sin comparación', async () => {
+    const queryMock = jest.fn(async (sql: string, params: unknown[] = []) => {
+      if (sql.includes('FROM metas_kpi')) {
+        return [
+          meta('TIEMPO_ATENCION', 'MENOR_ES_MEJOR'),
+          meta('ENTREGAS_A_TIEMPO', 'MAYOR_ES_MEJOR'),
+          meta('INCIDENCIAS_RUTA', 'MENOR_ES_MEJOR'),
+          meta('USO_CAPACIDAD', 'MAYOR_ES_MEJOR'),
+        ];
+      }
+      const p0 = params[0];
+      const esActual = p0 instanceof Date ? p0.toISOString().startsWith('2026-11-08') : p0 === '2026-11-08';
+
+      if (sql.includes('solicitudes_salida')) {
+        return esActual ? [{ promedio_horas: '18.00', solicitudes_entregadas: 2 }] : [{ promedio_horas: '12.00', solicitudes_entregadas: 2 }];
+      }
+      if (sql.includes('entregada_en')) {
+        return esActual
+          ? [{ parada_id: '1', ruta_id: '1', fecha_programada: '2026-11-10', entregada_en: '2026-11-10T10:00:00Z', vehiculo_externo_id: 'V1', chofer_externo_id: 'C1', a_tiempo: true }]
+          : [
+              { parada_id: '2', ruta_id: '2', fecha_programada: '2026-11-03', entregada_en: '2026-11-03T10:00:00Z', vehiculo_externo_id: 'V1', chofer_externo_id: 'C1', a_tiempo: true },
+              { parada_id: '3', ruta_id: '2', fecha_programada: '2026-11-03', entregada_en: '2026-11-05T10:00:00Z', vehiculo_externo_id: 'V1', chofer_externo_id: 'C1', a_tiempo: false },
+            ];
+      }
+      if (sql.includes('incidencias_transporte')) {
+        return esActual
+          ? [{ ruta_id: '1', fecha_programada: '2026-11-10', estado: 'COMPLETADA', vehiculo_externo_id: 'V1', chofer_externo_id: 'C1', entregas: 10, incidencias: 1 }]
+          : [{ ruta_id: '2', fecha_programada: '2026-11-03', estado: 'COMPLETADA', vehiculo_externo_id: 'V1', chofer_externo_id: 'C1', entregas: 10, incidencias: 3 }];
+      }
+      if (sql.includes('recursos_externos_vehiculos')) {
+        return esActual
+          ? [{ ruta_id: '1', fecha: '2026-11-10', estado: 'DESPACHADA', vehiculo_externo_id: 'V1', placa: 'P1', capacidad_valor: '100', capacidad_unidad: 'kg', boleta_id: '1', unidad: 'kg', cantidad: '80' }]
+          : [];
+      }
+      return [];
+    });
+
+    const service = new DashboardService({ query: queryMock } as unknown as DataSource);
+    const res = await service.obtenerKpisConSemaforo({ desde: '2026-11-08', hasta: '2026-11-14' });
+
+    // TIEMPO_ATENCION: 12 -> 18 (MENOR_ES_MEJOR => EMPEORA)
+    expect(res.kpis[0].comparacion).toMatchObject({
+      valorAnterior: 12,
+      variacionAbsoluta: 6,
+      tendencia: 'EMPEORA',
+      texto: 'empeora',
+      periodoAnterior: { desde: '2026-11-01', hasta: '2026-11-07' },
+    });
+    // ENTREGAS_A_TIEMPO: 50 -> 100 (MAYOR_ES_MEJOR => MEJORA)
+    expect(res.kpis[1].comparacion).toMatchObject({
+      valorAnterior: 50,
+      variacionAbsoluta: 50,
+      tendencia: 'MEJORA',
+      texto: 'mejora',
+    });
+    // INCIDENCIAS_RUTA: 30 -> 10 (MENOR_ES_MEJOR => MEJORA)
+    expect(res.kpis[2].comparacion).toMatchObject({
+      valorAnterior: 30,
+      variacionAbsoluta: -20,
+      tendencia: 'MEJORA',
+      texto: 'mejora',
+    });
+    // USO_CAPACIDAD: sin datos previos => SIN_COMPARACION
+    expect(res.kpis[3].comparacion).toMatchObject({
+      valorAnterior: null,
+      tendencia: 'SIN_COMPARACION',
+      texto: 'sin comparación',
+    });
+  });
+});
+
+describe('DashboardService: serie semanal (ABC-508)', () => {
+  it('devuelve 8 semanas por defecto, respeta unidad y deja semanas sin datos en null', async () => {
+    const queryMock = jest.fn(async (_sql: string, params: unknown[] = []) => {
+      const desde = params[0] instanceof Date ? params[0].toISOString().slice(0, 10) : String(params[0] ?? '');
+      if (desde === '2026-11-23') {
+        return [{ ruta_id: '1', fecha_programada: '2026-11-25', estado: 'COMPLETADA', vehiculo_externo_id: 'V1', chofer_externo_id: 'C1', entregas: 10, incidencias: 2 }];
+      }
+      return [];
+    });
+    const service = new DashboardService({ query: queryMock } as unknown as DataSource);
+    const serie = await service.obtenerSerieSemanal('INCIDENCIAS_RUTA', { hasta: '2026-11-29' });
+
+    expect(serie.kpi).toBe('INCIDENCIAS_RUTA');
+    expect(serie.unidad).toBe('por 100');
+    expect(serie.semanas).toBe(8);
+    expect(serie.puntos).toHaveLength(8);
+    expect(serie.puntos[7]).toMatchObject({ desde: '2026-11-23', hasta: '2026-11-29', valor: 20 });
+    expect(serie.puntos[0].valor).toBeNull();
+  });
+
+  it('rechaza KPI inválido con 404 y respeta rango personalizado', async () => {
+    const service = new DashboardService({ query: jest.fn(async () => []) } as unknown as DataSource);
+    await expect(service.obtenerSerieSemanal('FPY')).rejects.toThrow(NotFoundException);
+    const serie = await service.obtenerSerieSemanal('TIEMPO_ATENCION', { semanas: 3, hasta: '2026-11-29' });
+    expect(serie.unidad).toBe('horas');
+    expect(serie.puntos).toHaveLength(3);
+    expect(serie.puntos.every((p) => p.valor === null)).toBe(true);
+  });
+});

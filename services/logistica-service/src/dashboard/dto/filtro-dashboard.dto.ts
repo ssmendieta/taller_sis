@@ -1,4 +1,5 @@
-import { IsDateString, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsDateString, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
 export class FiltroDashboardDto {
   @IsOptional()
@@ -33,4 +34,18 @@ export class FiltroRankingDto {
 
   @IsIn(['CHOFER', 'VEHICULO'], { message: 'La dimensión debe ser CHOFER o VEHICULO.' })
   dimension!: 'CHOFER' | 'VEHICULO';
+}
+
+// ABC-508: filtro de serie semanal de un KPI.
+export class FiltroSerieSemanalDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'La cantidad de semanas debe ser un número entero.' })
+  @Min(1, { message: 'Debe consultar al menos 1 semana.' })
+  @Max(52, { message: 'El máximo permitido es 52 semanas.' })
+  semanas?: number;
+
+  @IsOptional()
+  @IsDateString({}, { message: 'La fecha "hasta" debe tener formato de fecha válido (YYYY-MM-DD o ISO8601).' })
+  hasta?: string;
 }

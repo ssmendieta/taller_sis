@@ -715,3 +715,116 @@ describe('DashboardService: detalle de KPI (ABC-512)', () => {
     await expect(service.obtenerDetalleKpi('FPY', { desde: '2026-02-01', hasta: '2026-01-01' })).rejects.toThrow(BadRequestException);
   });
 });
+
+describe('DashboardService: comparación con periodo anterior (ABC-504)', () => {
+  const meta = (kpi: string, sentido: 'MAYOR_ES_MEJOR' | 'MENOR_ES_MEJOR') => ({
+    kpi,
+    meta: '90',
+    unidad: kpi === 'TIEMPO_CICLO' ? 'horas' : '%',
+    umbral_amarillo_pct: 10,
+    umbral_rojo_pct: 25,
+    sentido,
+    actualizado_por: null,
+    actualizado_en: '2026-11-01T00:00:00Z',
+  });
+
+  it('calcula periodo anterior de igual duración y detecta mejora y empeoramiento en ambos sentidos', async () => {
+    const queryMock = jest.fn(async (sql: string, params: unknown[] = []) => {
+      if (sql.includes('FROM metas_kpi')) {
+        return [
+          meta('FPY', 'MAYOR_ES_MEJOR'),
+          meta('CUMPLIMIENTO_FECHA', 'MAYOR_ES_MEJOR'),
+          meta('TIEMPO_CICLO', 'MENOR_ES_MEJOR'),
+          meta('MERMA', 'MENOR_ES_MEJOR'),
+        ];
+      }
+      const esActual = params[0] instanceof Date && params[0].toISOString().startsWith('2026-11-08');
+      if (sql.includes('resultados_conformes')) {
+        return esActual ? [{ conformes_primera: 95, evaluadas: 100 }] : [{ conformes_primera: 80, evaluadas: 100 }];
+      }
+      if (sql.includes('fecha_programada')) {
+        return esActual ? [{ a_tiempo: 7, total_finalizadas: 10 }] : [{ a_tiempo: 9, total_finalizadas: 10 }];
+      }
+      if (sql.includes('EXTRACT(EPOCH')) {
+        return esActual ? [{ promedio_horas: '12.50', ordenes_evaluadas: 4 }] : [{ promedio_horas: '16.00', ordenes_evaluadas: 4 }];
+      }
+      return [];
+    });
+
+    const service = new DashboardService({ query: queryMock } as unknown as DataSource);
+    const res = await service.obtenerKpisConSemaforo({ desde: '2026-11-08', hasta: '2026-11-14' });
+
+    expect(res.kpis[0].comparacion).toEqual({
+      valorAnterior: 80,
+      variacionAbsoluta: 15,
+      variacionPorcentual: 18.75,
+      tendencia: 'MEJORA',
+      texto: 'mejora',
+      periodoAnterior: { desde: '2026-11-01', hasta: '2026-11-07' },
+    });
+    expect(res.kpis[1].comparacion).toMatchObject({
+      valorAnterior: 90,
+      variacionAbsoluta: -20,
+      tendencia: 'EMPEORA',
+      texto: 'empeora',
+    });
+    expect(res.kpis[2].comparacion).toMatchObject({
+      valorAnterior: 16,
+      variacionAbsoluta: -3.5,
+      tendencia: 'MEJORA',
+      texto: 'mejora',
+    });
+    expect(res.kpis[3].comparacion).toMatchObject({
+      valorAnterior: null,
+      tendencia: 'SIN_COMPARACION',
+      texto: 'sin comparación',
+    });
+  });
+
+  it('devuelve sin comparación cuando no hay datos en el periodo anterior', async () => {
+    const queryMock = jest.fn(async (sql: string, params: unknown[] = []) => {
+      if (sql.includes('FROM metas_kpi')) return [meta('FPY', 'MAYOR_ES_MEJOR')];
+      const esActual = params[0] instanceof Date && params[0].toISOString().startsWith('2026-11-08');
+      return esActual ? [{ conformes_primera: 90, evaluadas: 100 }] : [{ conformes_primera: 0, evaluadas: 0 }];
+    });
+
+    const service = new DashboardService({ query: queryMock } as unknown as DataSource);
+    const res = await service.obtenerKpisConSemaforo({ desde: '2026-11-08', hasta: '2026-11-14' });
+
+    expect(res.kpis[0].comparacion).toMatchObject({
+      valorAnterior: null,
+      variacionAbsoluta: null,
+      tendencia: 'SIN_COMPARACION',
+      texto: 'sin comparación',
+    });
+  });
+});
+
+describe('DashboardService: serie semanal (ABC-508)', () => {
+  it('devuelve 8 semanas por defecto en orden cronológico y null en semanas sin datos', async () => {
+    const queryMock = jest.fn(async (_sql: string, params: unknown[] = []) => {
+      const desde = params[0] instanceof Date ? params[0].toISOString().slice(0, 10) : '';
+      if (desde === '2026-11-23') return [{ conformes_primera: 9, evaluadas: 10 }];
+      return [{ conformes_primera: 0, evaluadas: 0 }];
+    });
+    const service = new DashboardService({ query: queryMock } as unknown as DataSource);
+    const serie = await service.obtenerSerieSemanal('FPY', { hasta: '2026-11-29' });
+
+    expect(serie.kpi).toBe('FPY');
+    expect(serie.unidad).toBe('%');
+    expect(serie.semanas).toBe(8);
+    expect(serie.puntos).toHaveLength(8);
+    expect(serie.puntos[0].desde < serie.puntos[7].desde).toBe(true);
+    expect(serie.puntos[7]).toMatchObject({ desde: '2026-11-23', hasta: '2026-11-29', valor: 90 });
+    expect(serie.puntos[6].valor).toBeNull();
+  });
+
+  it('rechaza KPI inválido con 404 y respeta semanas personalizadas', async () => {
+    const service = new DashboardService({ query: jest.fn(async () => []) } as unknown as DataSource);
+    await expect(service.obtenerSerieSemanal('INEXISTENTE')).rejects.toThrow(NotFoundException);
+    const serie = await service.obtenerSerieSemanal('TIEMPO_CICLO', { semanas: 4, hasta: '2026-11-29' });
+    expect(serie.unidad).toBe('horas');
+    expect(serie.puntos).toHaveLength(4);
+    expect(serie.puntos.every((p) => p.valor === null)).toBe(true);
+  });
+});

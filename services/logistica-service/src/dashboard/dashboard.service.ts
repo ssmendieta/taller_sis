@@ -1,15 +1,16 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { FiltroDashboardDto } from './dto/filtro-dashboard.dto';
+import { FiltroDashboardDto, FiltroRankingDto, FiltroSerieSemanalDto } from './dto/filtro-dashboard.dto';
 import { GuardarMetaKpiDto } from './dto/guardar-meta-kpi.dto';
 import { calcularSemaforo } from './semaforo';
+import { calcularComparacionPeriodo, calcularPeriodoAnterior } from './periodo-anterior';
+import { generarRangoSemanas } from './serie-semanal';
 import { calcularUsoCapacidad, FilaUsoCapacidad } from './uso-capacidad';
 import {
   agruparPorRecurso, calcularEntregasATiempo, calcularIncidenciasRuta, deRecurso,
   FilaEntrega, FilaIncidenciasRuta, ZONA_HORARIA_NEGOCIO,
 } from './kpis-recurso';
-import { FiltroRankingDto } from './dto/filtro-dashboard.dto';
-import { AvisoKpiResponse, AvisosSinLeerResponse, DetalleKpiResponse, RankingKpisResponse, KpisSemaforoResponse, MetaKpiResponse } from './dashboard.interface';
+import { AvisoKpiResponse, AvisosSinLeerResponse, DetalleKpiResponse, RankingKpisResponse, KpisSemaforoResponse, MetaKpiResponse, SerieSemanalKpiResponse } from './dashboard.interface';
 import { MetricasDashboardLogisticaResponse, TiempoAtencionResponse } from './dashboard.interface';
 
 /** KPIs que este servicio administra (ABC-495). */
@@ -492,37 +493,58 @@ export class DashboardService {
 
   /**
    * Valor actual de un KPI. Cada HU de KPI conecta aquí su consulta; los que aún no
-   * tienen cálculo devuelven null y salen sin color. USO_CAPACIDAD: ABC-490 (histórico).
+   * tienen cálculo devuelven null y salen sin color. USO_CAPACIDAD: ABC-490 (histórico si no hay filtro).
    */
-  protected async obtenerValorKpi(kpi: string): Promise<number | null> {
+  protected async obtenerValorKpi(
+    kpi: string,
+    rango: { desde: Date | null; hasta: Date | null; strDesde?: string | null; strHasta?: string | null } = {
+      desde: null,
+      hasta: null,
+      strDesde: null,
+      strHasta: null,
+    },
+  ): Promise<number | null> {
+    const strDesde = rango.strDesde ?? (rango.desde ? rango.desde.toISOString().slice(0, 10) : null);
+    const strHasta = rango.strHasta ?? (rango.hasta ? rango.hasta.toISOString().slice(0, 10) : null);
     if (kpi === 'TIEMPO_ATENCION') {
-      return (await this.consultarTiempoAtencion(null, null)).promedio_horas;
+      return (await this.consultarTiempoAtencion(rango.desde, rango.hasta)).promedio_horas;
     }
     if (kpi === 'USO_CAPACIDAD') {
-      return calcularUsoCapacidad(await this.consultarUsoCapacidad(null, null)).porcentaje;
+      return calcularUsoCapacidad(await this.consultarUsoCapacidad(strDesde, strHasta)).porcentaje;
     }
     if (kpi === 'ENTREGAS_A_TIEMPO') {
-      return calcularEntregasATiempo(await this.consultarEntregasRealizadas(null, null)).porcentaje;
+      return calcularEntregasATiempo(await this.consultarEntregasRealizadas(rango.desde, rango.hasta)).porcentaje;
     }
     if (kpi === 'INCIDENCIAS_RUTA') {
-      return calcularIncidenciasRuta(await this.consultarIncidenciasPorRuta(null, null)).por_100;
+      return calcularIncidenciasRuta(await this.consultarIncidenciasPorRuta(strDesde, strHasta)).por_100;
     }
     return null;
   }
 
-  async obtenerKpisConSemaforo(): Promise<KpisSemaforoResponse> {
+  async obtenerKpisConSemaforo(filtro: FiltroDashboardDto = {}): Promise<KpisSemaforoResponse> {
     const metas = await this.listarMetas();
+    const { fechaDesde, fechaHasta, strDesde, strHasta } = this.parsearFechas(filtro);
+    const conPeriodo = Boolean(fechaDesde || fechaHasta);
+    const rangoAnterior = calcularPeriodoAnterior(fechaDesde, fechaHasta);
+
     const kpis = await Promise.all(
       metas.map(async (m) => {
-        const valor = await this.obtenerValorKpi(m.kpi);
+        const valor = await this.obtenerValorKpi(
+          m.kpi,
+          conPeriodo
+            ? { desde: fechaDesde, hasta: fechaHasta, strDesde, strHasta }
+            : { desde: null, hasta: null, strDesde: null, strHasta: null },
+        );
         const { desviacionPct, color } = calcularSemaforo(
           valor,
           m.meta,
           { umbralAmarilloPct: m.umbralAmarilloPct, umbralRojoPct: m.umbralRojoPct },
           m.sentido,
         );
-        await this.registrarAvisoSiCambioARojo(m.kpi, valor, m.meta, color);
-        return {
+        if (!conPeriodo) {
+          await this.registrarAvisoSiCambioARojo(m.kpi, valor, m.meta, color);
+        }
+        const base = {
           kpi: m.kpi,
           valor,
           meta: m.meta,
@@ -530,6 +552,20 @@ export class DashboardService {
           sentido: m.sentido,
           desviacionPct,
           color,
+        };
+        if (!rangoAnterior) return base;
+        const valorAnterior = await this.obtenerValorKpi(m.kpi, {
+          desde: rangoAnterior.desde,
+          hasta: rangoAnterior.hasta,
+          strDesde: rangoAnterior.strDesde,
+          strHasta: rangoAnterior.strHasta,
+        });
+        return {
+          ...base,
+          comparacion: calcularComparacionPeriodo(valor, valorAnterior, m.sentido, {
+            desde: rangoAnterior.strDesde,
+            hasta: rangoAnterior.strHasta,
+          }),
         };
       }),
     );
@@ -718,5 +754,35 @@ export class DashboardService {
       [KPIS_DEL_SERVICIO],
     );
     return { total: Number(filas?.[0]?.total ?? 0) };
+  }
+
+  /** ABC-508: serie semanal ordenada de un KPI (semanas sin datos en null). */
+  async obtenerSerieSemanal(kpi: string, filtro: FiltroSerieSemanalDto = {}): Promise<SerieSemanalKpiResponse> {
+    if (!KPIS_DEL_SERVICIO.includes(kpi)) {
+      throw new NotFoundException(`El KPI "${kpi}" no existe.`);
+    }
+    const { fechaHasta } = this.parsearFechas({ hasta: filtro.hasta });
+    const semanas = filtro.semanas ?? 8;
+    const rangos = generarRangoSemanas(semanas, fechaHasta ?? new Date());
+    const puntos = await Promise.all(
+      rangos.map(async (r) => ({
+        semana: r.semana,
+        desde: r.strDesde,
+        hasta: r.strHasta,
+        valor: await this.obtenerValorKpi(kpi, {
+          desde: r.desde,
+          hasta: r.hasta,
+          strDesde: r.strDesde,
+          strHasta: r.strHasta,
+        }),
+      })),
+    );
+    const unidad = kpi === 'TIEMPO_ATENCION' ? 'horas' : kpi === 'INCIDENCIAS_RUTA' ? 'por 100' : '%';
+    return {
+      kpi,
+      unidad,
+      semanas: rangos.length,
+      puntos,
+    };
   }
 }

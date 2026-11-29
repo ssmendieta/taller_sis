@@ -101,6 +101,10 @@ export interface UsoCapacidadResponse {
 // ABC-495: metas de KPI y semáforo.
 import type { SentidoKpi } from './entities/meta-kpi.entity';
 import type { ColorSemaforo } from './semaforo';
+import type { ComparacionPeriodoKpi } from './periodo-anterior';
+import type { PuntoSerieSemanalKpi, SerieSemanalKpiResponse } from './serie-semanal';
+
+export type { ComparacionPeriodoKpi, PuntoSerieSemanalKpi, SerieSemanalKpiResponse };
 
 export interface MetaKpiResponse {
   kpi: string;
@@ -121,6 +125,7 @@ export interface KpiSemaforoResponse {
   sentido: SentidoKpi;
   desviacionPct: number | null;
   color: ColorSemaforo | null;
+  comparacion?: ComparacionPeriodoKpi;
 }
 
 export interface KpisSemaforoResponse {
