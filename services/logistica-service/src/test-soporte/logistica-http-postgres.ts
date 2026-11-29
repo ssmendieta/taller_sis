@@ -14,10 +14,15 @@ import { DespachoService } from '../despacho/despacho.service';
 import { EVENTOS_DESPACHO } from '../despacho/eventos-despacho';
 import { HistorialController } from '../historial/historial.controller';
 import { HistorialService } from '../historial/historial.service';
+import { RutasController } from '../rutas/rutas.controller';
+import { RutasService } from '../rutas/rutas.service';
+import { Ruta } from '../rutas/entities/ruta.entity';
+import { IncidenciasController } from '../incidencias/incidencias.controller';
+import { IncidenciasService } from '../incidencias/incidencias.service';
 
 // Solo pruebas: PostgreSQL aislado y endpoints reales. Auth es un servidor HTTP
 // controlado; se ejecuta el guard real, sin alterar cuentas o permisos compartidos.
-export async function crearEntornoLogistica(clave: '457' | '503') {
+export async function crearEntornoLogistica(clave: '457' | '503', consultasDeRuta = false) {
   const schema = `abc${clave}_${process.pid}_${Date.now()}`;
   const opciones = AppDataSource.options as PostgresConnectionOptions;
   const admin = await new DataSource({ ...opciones, entities: [], migrations: [] }).initialize();
@@ -42,10 +47,16 @@ export async function crearEntornoLogistica(clave: '457' | '503') {
   process.env.AUTH_SERVICE_URL = `http://127.0.0.1:${(auth.address() as AddressInfo).port}`;
 
   const modulo = await Test.createTestingModule({
-    controllers: [DespachoController, HistorialController, DashboardController],
+    controllers: [DespachoController, HistorialController, DashboardController,
+      ...(consultasDeRuta ? [RutasController, IncidenciasController] : [])],
     providers: [DespachoService, HistorialService, DashboardService, PermisoLogisticaGuard,
       { provide: DataSource, useValue: ds },
-      { provide: EVENTOS_DESPACHO, useValue: { registrarDespacho: jest.fn() } }],
+      // Estas consultas son reales; no se prueban asignación ni comunicación con el ERP.
+      ...(consultasDeRuta ? [
+        { provide: RutasService, useValue: new RutasService(ds.getRepository(Ruta), ds, {} as any) },
+        { provide: IncidenciasService, useValue: new IncidenciasService(ds, {} as any) },
+      ] : []),
+      { provide: EVENTOS_DESPACHO, useValue: { registrarDespacho: async () => undefined } }],
   }).compile();
   const app: INestApplication = modulo.createNestApplication();
   await app.listen(0, '127.0.0.1');
@@ -84,5 +95,5 @@ export async function crearEntornoLogistica(clave: '457' | '503') {
     await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
     await admin.destroy();
   }
-  return { ds, request, sembrar, cerrar };
+  return { ds, request, sembrar, cerrar, base };
 }

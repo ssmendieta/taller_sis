@@ -4,7 +4,7 @@ const conPostgres = process.env.RUN_DB_INTEGRATION === 'true' ? describe : descr
 
 conPostgres('ABC-457: hora real y retraso por HTTP con PostgreSQL real', () => {
   let entorno: Awaited<ReturnType<typeof crearEntornoLogistica>>;
-  beforeAll(async () => { entorno = await crearEntornoLogistica('457'); }, 30000);
+  beforeAll(async () => { entorno = await crearEntornoLogistica('457', true); }, 30000);
   afterAll(async () => { await entorno?.cerrar(); });
 
   it('guarda hora del servidor, autor y observación; el historial conserva la misma hora', async () => {
@@ -21,6 +21,11 @@ conPostgres('ABC-457: hora real y retraso por HTTP con PostgreSQL real', () => {
     const historial = await entorno.request(`/historial/rutas/${f.ruta}`, { token: 'lectura' });
     expect(historial.status).toBe(200);
     expect(historial.body.paradas[0].entregadaEn).toBe(fila.entregada_en.toISOString());
+    expect(historial.body.paradas[0].entregaUsuarioId).toBe('42');
+    expect(historial.body.paradas[0].diferenciaMinutos).toBe(fila.diferencia_minutos);
+    const ruta = await entorno.request(`/rutas/${f.ruta}`, { token: 'lectura' });
+    expect(ruta.status).toBe(200);
+    expect(ruta.body.paradas[0].entregadaEn).toBe(fila.entregada_en.toISOString());
   });
 
   it('una segunda entrega responde 409 y no modifica la hora real ni el autor', async () => {
@@ -48,6 +53,8 @@ conPostgres('ABC-457: hora real y retraso por HTTP con PostgreSQL real', () => {
     expect((await entorno.request(f.entrega, { method: 'POST', body: { motivoRetraso: 'Cierre de vía' } })).status).toBe(201);
     [fila] = await entorno.ds.query('SELECT * FROM rutas_paradas WHERE id=$1', [f.parada]);
     expect(fila.diferencia_minutos).toBeGreaterThan(30); expect(fila.motivo_retraso).toBe('Cierre de vía');
+    const historial = await entorno.request(`/historial/rutas/${f.ruta}`, { token: 'lectura' });
+    expect(historial.body.paradas[0]).toMatchObject({ motivoRetraso: 'Cierre de vía', diferenciaMinutos: fila.diferencia_minutos });
   });
 
   it('impide entregar sin sesión o sin permiso de gestión', async () => {

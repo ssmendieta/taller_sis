@@ -13,6 +13,7 @@ import { EstadosDespachoEntrega1710000000006 } from '../database/migrations/1710
 import { ObservacionesDespachoEntrega1710000000008 } from '../database/migrations/1710000000008-ObservacionesDespachoEntrega';
 import { CrearIncidenciasTransporte1710000000009 } from '../database/migrations/1710000000009-CrearIncidenciasTransporte';
 import { HoraRealEntregaParada1710000000016 } from '../database/migrations/1710000000016-HoraRealEntregaParada';
+import { RetrasoEntregaParada1710000000017 } from '../database/migrations/1710000000017-RetrasoEntregaParada';
 import { HistorialController } from './historial.controller';
 import { HistorialService, resumirLotes } from './historial.service';
 
@@ -102,6 +103,7 @@ describeReal('ABC-393: detalle de ruta en PostgreSQL', () => {
         new CrearRutas1710000000005(), new EstadosDespachoEntrega1710000000006(),
         new ObservacionesDespachoEntrega1710000000008(), new CrearIncidenciasTransporte1710000000009(),
         new HoraRealEntregaParada1710000000016(),
+        new RetrasoEntregaParada1710000000017(),
       ]) {
         await migracion.up(runner);
       }
