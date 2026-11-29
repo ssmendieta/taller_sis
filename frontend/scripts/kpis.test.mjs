@@ -84,6 +84,14 @@ test('semáforo: un KPI sin meta o sin valor va sin color', async () => {
   for (const color of ['VERDE', 'AMARILLO', 'ROJO']) assert.equal(clases(`ts-badge--${color}`).length, 0);
 });
 
+test('ABC-477: la tarjeta de merma muestra el porcentaje y meta recibidos sin mezclar otras unidades', async () => {
+  respuestas[P] = () => Response.json({ kpis: [kpi('MERMA', { valor: 5, meta: 4, color: 'ROJO', sentido: 'MENOR_ES_MEJOR' })] });
+  await abrir('/produccion/dashboard');
+  const tarjeta = raiz.root.find((n) => n.type === 'li' && n.children.some(c => typeof c !== 'string' && c.children.includes('Merma de materia prima')));
+  assert.ok(JSON.stringify(tarjeta.props.children, (k, v) => k === '_owner' ? undefined : v).includes('5%'));
+  assert.match(texto(), /Meta: 4%/); assert.match(texto(), /Fuera de meta/);
+});
+
 test('semáforo: está en el tablero logístico y enlaza al detalle', async () => {
   respuestas[L] = () => Response.json({ kpis: [kpi('USO_CAPACIDAD')] });
   await abrir('/logistica/dashboard');
