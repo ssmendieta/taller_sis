@@ -22,7 +22,7 @@ import { IncidenciasService } from '../incidencias/incidencias.service';
 
 // Solo pruebas: PostgreSQL aislado y endpoints reales. Auth es un servidor HTTP
 // controlado; se ejecuta el guard real, sin alterar cuentas o permisos compartidos.
-export async function crearEntornoLogistica(clave: '457' | '503' | '509' | '516' | '487', consultasDeRuta = false) {
+export async function crearEntornoLogistica(clave: '457' | '503' | '509' | '516' | '487' | '486', consultasDeRuta = false) {
   const schema = `abc${clave}_${process.pid}_${Date.now()}`;
   const opciones = AppDataSource.options as PostgresConnectionOptions;
   const admin = await new DataSource({ ...opciones, entities: [], migrations: [] }).initialize();
@@ -91,7 +91,7 @@ export async function crearEntornoLogistica(clave: '457' | '503' | '509' | '516'
     await new Promise<void>((resolve, reject) => auth.close((e) => e ? reject(e) : resolve()));
     if (authAnterior === undefined) delete process.env.AUTH_SERVICE_URL; else process.env.AUTH_SERVICE_URL = authAnterior;
     await ds.destroy();
-    if (!/^abc(457|503|509|516|487)_\d+_\d+$/.test(schema)) throw new Error('Esquema de prueba inválido');
+    if (!/^abc(457|503|509|516|487|486)_\d+_\d+$/.test(schema)) throw new Error('Esquema de prueba inválido');
     await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
     await admin.destroy();
   }

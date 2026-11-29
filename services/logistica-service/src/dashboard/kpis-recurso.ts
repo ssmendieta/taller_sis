@@ -7,6 +7,7 @@ import type {
   PromedioIncidenciasRutaResponse,
 } from './dashboard.interface';
 import { calcularUsoCapacidad, FilaUsoCapacidad } from './uso-capacidad';
+import { TipoIncidencia } from '../incidencias/entities/tipo-incidencia.enum';
 
 // ABC-420, ABC-422 y ABC-520: puntualidad, incidencias y agregación por chofer o vehículo.
 // Lógica pura: no consulta la base. El KPI general y cada grupo usan las mismas funciones.
@@ -35,6 +36,41 @@ export interface FilaIncidenciasRuta {
   vehiculo_externo_id: string;
   entregas: number | string;
   incidencias: number | string;
+  /** ABC-486: incidencias de la ruta por tipo (solo los tipos presentes). */
+  por_tipo?: Record<string, number | string> | null;
+}
+
+/** ABC-486: los tipos de incidencia de transporte, en el orden del catálogo. */
+export const TIPOS_INCIDENCIA: readonly TipoIncidencia[] = Object.values(TipoIncidencia);
+export type DesglosePorTipo = Record<TipoIncidencia, number>;
+
+/** Suma las incidencias por tipo; todos los tipos aparecen, en cero si no hubo (CA-06). */
+export function desglosePorTipo(filas: FilaIncidenciasRuta[]): DesglosePorTipo {
+  const total = Object.fromEntries(TIPOS_INCIDENCIA.map((t) => [t, 0])) as DesglosePorTipo;
+  for (const f of filas) {
+    for (const [tipo, n] of Object.entries(f.por_tipo ?? {})) {
+      if (tipo in total) total[tipo as TipoIncidencia] += Number(n) || 0;
+    }
+  }
+  return total;
+}
+
+/**
+ * ABC-486 (CA-05): rutas de peor a mejor. Primero la tasa por 100 entregas más alta (la
+ * tasa evita que una ruta con muchas entregas parezca peor); a igual tasa, más incidencias.
+ * Sin entregas la tasa no existe (null): van después, ordenadas por incidencias.
+ */
+export function ordenarPeorAMejor<T extends FilaIncidenciasRuta>(filas: T[]): T[] {
+  const tasa = (f: FilaIncidenciasRuta) => pct(Number(f.incidencias), Number(f.entregas));
+  return [...filas].sort((a, b) => {
+    const ta = tasa(a);
+    const tb = tasa(b);
+    if ((ta === null) !== (tb === null)) return ta === null ? 1 : -1;
+    return (tb ?? 0) - (ta ?? 0)
+      || Number(b.incidencias) - Number(a.incidencias)
+      || a.fecha_programada.localeCompare(b.fecha_programada)
+      || Number(a.ruta_id) - Number(b.ruta_id);
+  });
 }
 
 const pct = (parte: number, total: number, factor = 100) =>

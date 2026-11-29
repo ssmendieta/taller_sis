@@ -9,6 +9,7 @@ import { generarRangoSemanas } from './serie-semanal';
 import { calcularUsoCapacidad, FilaUsoCapacidad } from './uso-capacidad';
 import {
   agruparPorRecurso, calcularEntregasATiempo, calcularIncidenciasRuta, calcularPromedioIncidenciasRuta, deRecurso,
+  desglosePorTipo, ordenarPeorAMejor,
   FilaEntrega, FilaIncidenciasRuta, ZONA_HORARIA_NEGOCIO,
 } from './kpis-recurso';
 import { AvisoKpiResponse, AvisosSinLeerResponse, DetalleKpiResponse, RankingKpisResponse, KpisSemaforoResponse, MetaKpiResponse, SerieSemanalKpiResponse } from './dashboard.interface';
@@ -176,7 +177,10 @@ export class DashboardService {
       SELECT r.id::text AS ruta_id, TO_CHAR(r.fecha_programada, 'YYYY-MM-DD') AS fecha_programada, r.estado,
              r.chofer_externo_id, r.vehiculo_externo_id,
              (SELECT COUNT(*) FROM rutas_paradas p WHERE p.ruta_id = r.id AND p.estado_entrega <> 'ANULADA')::int AS entregas,
-             (SELECT COUNT(*) FROM incidencias_transporte i WHERE i.ruta_id = r.id)::int AS incidencias
+             (SELECT COUNT(*) FROM incidencias_transporte i WHERE i.ruta_id = r.id)::int AS incidencias,
+             (SELECT COALESCE(jsonb_object_agg(t.tipo, t.cantidad), '{}'::jsonb)
+                FROM (SELECT i.tipo, COUNT(*)::int AS cantidad FROM incidencias_transporte i
+                       WHERE i.ruta_id = r.id GROUP BY i.tipo) t) AS por_tipo
         FROM rutas r
        WHERE r.estado IN ('DESPACHADA','COMPLETADA')
          AND ($1::date IS NULL OR r.fecha_programada >= $1::date)
@@ -628,7 +632,9 @@ export class DashboardService {
         unidad: 'por 100',
         valor: calcularIncidenciasRuta(filas).por_100,
         incidencias_por_ruta: calcularPromedioIncidenciasRuta(filas),
-        registros: filas.map((f) => ({
+        // ABC-486: desglose por tipo del periodo y rutas de peor a mejor (CA-05 y CA-06).
+        incidencias_por_tipo: desglosePorTipo(filas),
+        registros: ordenarPeorAMejor(filas).map((f) => ({
           tipo: 'RUTA_INCIDENCIAS' as const,
           id: f.ruta_id,
           codigo: `Ruta ${f.ruta_id}`,
@@ -637,6 +643,7 @@ export class DashboardService {
           fecha: f.fecha_programada,
           entregas: Number(f.entregas),
           incidencias: Number(f.incidencias),
+          por_tipo: desglosePorTipo([f]),
           chofer_externo_id: f.chofer_externo_id,
           vehiculo_externo_id: f.vehiculo_externo_id,
         })),

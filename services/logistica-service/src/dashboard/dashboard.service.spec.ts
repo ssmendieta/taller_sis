@@ -835,3 +835,91 @@ describe('DashboardService: serie semanal (ABC-508)', () => {
     expect(serie.puntos.every((p) => p.valor === null)).toBe(true);
   });
 });
+
+describe('ABC-486: incidencias por ruta despachada (ABC-422)', () => {
+  const SQL_RUTAS = 'AS por_tipo';
+  const ruta = (id: string, entregas: number, porTipo: Record<string, number> = {}, fecha = '2026-11-10', estado = 'DESPACHADA') => ({
+    ruta_id: id, fecha_programada: fecha, estado, chofer_externo_id: 'CHO-1', vehiculo_externo_id: 'VEH-1',
+    entregas, incidencias: Object.values(porTipo).reduce((s, n) => s + n, 0), por_tipo: porTipo,
+  });
+  const crear = (filas: unknown[]) => {
+    const query = jest.fn(async (sql: string, _params?: unknown[]) => (sql.includes(SQL_RUTAS) ? filas : []));
+    return { service: new DashboardService({ query } as unknown as DataSource), query };
+  };
+  const promedio = async (filas: unknown[], filtro = {}) => (await crear(filas).service.obtenerMetricas(filtro)).incidencias_por_ruta;
+  const ceros = { RETRASO: 0, AVERIA_VEHICULO: 0, CLIENTE_AUSENTE: 0, DIRECCION_INCORRECTA: 0, CARGA_DANADA: 0, OTRO: 0 };
+
+  it('con incidencias: incidencias / rutas despachadas del periodo', async () => {
+    // 3 + 1 + 0 incidencias en 3 rutas = 1.33 por ruta.
+    expect(await promedio([ruta('1', 4, { RETRASO: 2, OTRO: 1 }), ruta('2', 2, { AVERIA_VEHICULO: 1 }), ruta('3', 5)]))
+      .toEqual({ promedio: 1.33, incidencias: 4, rutas_despachadas: 3, unidad: 'incidencias/ruta' });
+  });
+
+  it('sin incidencias: 0 por ruta, que es un dato y no "sin datos"', async () => {
+    expect(await promedio([ruta('1', 4), ruta('2', 2)]))
+      .toEqual({ promedio: 0, incidencias: 0, rutas_despachadas: 2, unidad: 'incidencias/ruta' });
+  });
+
+  it('sin rutas despachadas: "sin datos" (null), sin dividir por cero', async () => {
+    expect(await promedio([])).toEqual({ promedio: null, incidencias: 0, rutas_despachadas: 0, unidad: 'incidencias/ruta' });
+  });
+
+  it('la tasa por 100 entregas se mantiene aparte del promedio por ruta', async () => {
+    const m = await crear([ruta('1', 10, { RETRASO: 1 }), ruta('2', 10, { RETRASO: 1 })]).service.obtenerMetricas();
+    expect(m.incidencias_por_ruta.promedio).toBe(1);
+    expect(m.incidencias_ruta).toMatchObject({ por_100: 10, incidencias: 2, entregas: 20 });
+  });
+
+  it('filtro de periodo: cuenta solo rutas que salieron, por fecha programada, con filtros abiertos', async () => {
+    for (const [filtro, esperado] of [
+      [{}, [null, null]],
+      [{ desde: '2026-11-01', hasta: '2026-11-30' }, ['2026-11-01', '2026-11-30']],
+      [{ desde: '2026-11-01' }, ['2026-11-01', null]],
+      [{ hasta: '2026-11-30' }, [null, '2026-11-30']],
+    ] as const) {
+      const { service, query } = crear([]);
+      await service.obtenerMetricas(filtro);
+      const [sql, params] = query.mock.calls.find(([s]) => s.includes(SQL_RUTAS))!;
+      expect(params).toEqual(esperado);
+      expect(sql).toContain("r.estado IN ('DESPACHADA','COMPLETADA')");
+      expect(sql).toContain('r.fecha_programada >= $1::date');
+      expect(sql).toContain('r.fecha_programada <= $2::date');
+      expect(sql).toContain('FROM incidencias_transporte i WHERE i.ruta_id = r.id');
+    }
+  });
+
+  it('filtro de periodo inválido (desde > hasta) se rechaza', async () => {
+    await expect(crear([]).service.obtenerMetricas({ desde: '2026-11-30', hasta: '2026-11-01' })).rejects.toThrow(BadRequestException);
+  });
+
+  it('CA-05: el detalle lista cada ruta con su total y tasa, de peor a mejor', async () => {
+    const { service } = crear([
+      ruta('1', 10, { RETRASO: 1 }), //                  10 por 100
+      ruta('2', 2, { RETRASO: 1, CARGA_DANADA: 1 }), //  100 por 100: la peor
+      ruta('3', 4), //                                    0 por 100
+      ruta('4', 5, { OTRO: 1 }), //                       20 por 100
+      ruta('5', 0, { CLIENTE_AUSENTE: 3 }), //            sin entregas: tasa null, al final del grupo con tasa
+      ruta('6', 20, { RETRASO: 2 }), //                   10 por 100, empata con la 1 pero con más incidencias
+    ]);
+    const detalle = await service.obtenerDetalleKpi('INCIDENCIAS_RUTA');
+    expect(detalle.registros.map((r: any) => [r.id, r.incidencias, r.valor])).toEqual([
+      ['2', 2, 100], ['4', 1, 20], ['6', 2, 10], ['1', 1, 10], ['3', 0, 0], ['5', 3, null],
+    ]);
+    expect(detalle.incidencias_por_ruta).toEqual({ promedio: 1.5, incidencias: 9, rutas_despachadas: 6, unidad: 'incidencias/ruta' });
+  });
+
+  it('CA-06: desglose por tipo de cada ruta y del periodo; las rutas sin incidencias aparecen con cero', async () => {
+    const { service } = crear([ruta('1', 4, { RETRASO: 2, OTRO: 1 }), ruta('2', 4)]);
+    const detalle = await service.obtenerDetalleKpi('INCIDENCIAS_RUTA');
+    expect(detalle.incidencias_por_tipo).toEqual({ ...ceros, RETRASO: 2, OTRO: 1 });
+    const porRuta = Object.fromEntries(detalle.registros.map((r: any) => [r.id, r.por_tipo]));
+    expect(porRuta['1']).toEqual({ ...ceros, RETRASO: 2, OTRO: 1 });
+    expect(porRuta['2']).toEqual(ceros);
+  });
+
+  it('CA-06: tipos ausentes en la consulta o un por_tipo nulo no rompen el desglose', async () => {
+    const { service } = crear([{ ...ruta('1', 4), por_tipo: null }, { ...ruta('2', 4), por_tipo: { RETRASO: '2', DESCONOCIDO: 5 } }]);
+    const detalle = await service.obtenerDetalleKpi('INCIDENCIAS_RUTA');
+    expect(detalle.incidencias_por_tipo).toEqual({ ...ceros, RETRASO: 2 });
+  });
+});
