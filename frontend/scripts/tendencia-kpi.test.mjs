@@ -82,6 +82,14 @@ test('sin meta no dibuja objetivo y todas las semanas null permanecen sin datos'
   assert.equal(root.root.findAllByProps({ className: 'dash-tendencia-meta' }).length, 0);
   assert.match(texto(), /Sin datos para este KPI/); assert.match(texto(), /Sin meta configurada/);
 });
+
+test('ABC-477: merma con valores reales de la serie conserva el hueco y la meta actual', async () => {
+  responder = u => Response.json(u.pathname.endsWith('/metas') ? [{ kpi: 'MERMA', meta: 4 }] : datos('MERMA', [20, 5, null]));
+  await montar('/produccion/kpis/MERMA/tendencia?semanas=3&hasta=2026-11-22');
+  assert.equal(circulos().length, 2);
+  assert.match(contenido(), /20%/); assert.match(contenido(), /5%/); assert.match(contenido(), /Sin datos/);
+  assert.match(contenido(), /meta actual de 4%/);
+});
 test('cambiar indicador mantiene semanas y referencia y consulta el endpoint de Logística', async () => {
   await montar('/logistica/kpis/TIEMPO_ATENCION/tendencia?semanas=4&hasta=2026-11-29');
   await cambiar('tendencia-kpi', 'USO_CAPACIDAD');

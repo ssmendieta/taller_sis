@@ -51,6 +51,8 @@ export interface MetricasDashboardLogisticaResponse {
   entregas_a_tiempo: EntregasATiempoResponse;
   /** ABC-422: incidencias registradas por cada 100 entregas. */
   incidencias_ruta: IncidenciasRutaResponse;
+  /** ABC-487: métrica distinta de la tasa por 100; despliegue compatible con clientes anteriores. */
+  incidencias_por_ruta?: PromedioIncidenciasRutaResponse;
 }
 
 // ABC-478: cada solicitud completamente entregada aporta una observación.
@@ -158,6 +160,7 @@ export interface DetalleKpiResponse {
   unidad: string | null;
   /** ABC-531: chofer o vehículo filtrado desde el ranking. */
   recurso?: { chofer: string | null; vehiculo: string | null };
+  incidencias_por_ruta?: PromedioIncidenciasRutaResponse;
   registros: Array<RegistroKpi | RegistroKpiSolicitud | RegistroKpiEntrega | RegistroKpiIncidencias>;
 }
 
@@ -206,6 +209,13 @@ export interface IncidenciasRutaResponse {
   incidencias: number;
   entregas: number;
   unidad: 'por 100';
+}
+
+export interface PromedioIncidenciasRutaResponse {
+  promedio: number | null;
+  incidencias: number;
+  rutas_despachadas: number;
+  unidad: 'incidencias/ruta';
 }
 
 // ENTREGAS_A_TIEMPO: una parada entregada.

@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   BadRequestException,
   Param,
   ParseIntPipe,
@@ -111,6 +112,14 @@ export class DashboardController {
     @Query() query: FiltroDashboardDto,
   ): Promise<DetalleKpiResponse> {
     return this.dashboardService.obtenerDetalleKpi(kpi, query);
+  }
+
+  // ABC-516: contrato de datos para los exportadores PDF/Excel de ABC-517.
+  @Get('kpis/exportacion/datos')
+  @Header('Cache-Control', 'no-store')
+  @SetMetadata(PERMISO_PRODUCCION, 'ordenes.consultar')
+  obtenerDatosExportacion(@Query() query: FiltroDashboardDto) {
+    return this.dashboardService.obtenerDatosExportacion(query);
   }
 
   @Get('kpis')
