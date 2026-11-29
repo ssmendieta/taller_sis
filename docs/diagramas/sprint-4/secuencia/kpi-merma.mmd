@@ -1,0 +1,77 @@
+sequenceDiagram
+    autonumber
+    actor P as Encargado de Producción
+    participant W as Widget de merma (previsto) / TarjetasKpi
+    participant F as dashboardService.js
+    participant G as API Gateway
+    participant A as auth-service
+    participant C as DashboardController
+    participant S as DashboardService (merma.ts)
+    participant PE as perdidas_materia_prima
+    participant CO as consumos_material
+    Note over PE,CO: Ambas tablas están en produccion_db, junto con materiales
+
+    rect rgb(240, 240, 240)
+    Note over P,CO: A. Widget del dashboard filtrado por periodo (ABC-474)
+    P->>W: Abrir /produccion/dashboard o elegir un periodo
+    W->>F: obtenerMetricasDashboard({ desde, hasta })
+    F->>G: GET /api/produccion/dashboard/metricas?desde&hasta
+    G->>C: GET /dashboard/metricas
+    C->>A: GET /me con el token Bearer
+    A-->>C: Identidad y permisos
+    alt Sin sesión / sin ordenes.consultar / query con campos extra
+        C-->>F: 401 / 403 / 400
+        F-->>W: Error con el mensaje del servidor
+    else Permiso válido
+        C->>S: obtenerMetricas({ desde, hasta })
+        S->>S: parsearFechas: desde 00:00:00 UTC, hasta 23:59:59.999 UTC
+        alt Fecha inválida o desde > hasta
+            S-->>F: 400 Bad Request
+        else Rango válido
+            par Junto con las demás métricas (Promise.all)
+                S->>PE: consultarMerma: SUM(cantidad) por material y unidad, fecha_hora en el periodo
+                PE-->>S: Filas PERDIDA (material, unidad, cantidad)
+            and
+                S->>CO: UNION ALL: SUM(cantidad) por material y unidad, fecha_hora en el periodo
+                CO-->>S: Filas CONSUMO (material, unidad, cantidad)
+            end
+            S->>S: calcularMerma(filas)
+            Note over S: Unidad base por magnitud: g a kg, ml a l, cm a m, docena a 12 unidades
+            Note over S: Por material: pérdida / consumo, sin consumo = SIN_CONSUMO (no se divide)
+            Note over S: Por magnitud: Σ merma / Σ consumo, varias magnitudes = promedio
+            alt Sin consumo en el periodo
+                Note over S: porcentaje = null (sin datos)
+            else Con consumo
+                Note over S: porcentaje con 2 decimales, 0 % si no hubo pérdidas
+            end
+            S-->>C: Métricas con merma { porcentaje, materiales_con_consumo, materiales_sin_consumo, por_material }
+            C-->>F: HTTP 200
+            F-->>W: metricas.merma
+            alt porcentaje es null
+                W-->>P: «Sin datos»
+            else porcentaje con valor
+                W-->>P: Merma % del periodo y materiales con su pérdida y consumo
+            end
+        end
+    end
+    end
+
+    rect rgb(240, 240, 240)
+    Note over P,CO: B. Tarjeta del KPI MERMA con meta y semáforo (todo el historial)
+    P->>W: Abrir el tablero (TarjetasKpi area=produccion)
+    W->>F: AREAS_KPI.produccion.listar = obtenerKpisProduccion()
+    F->>G: GET /api/produccion/dashboard/kpis
+    G->>C: GET /dashboard/kpis
+    C->>S: obtenerKpisConSemaforo()
+    S->>S: listarMetas(): MERMA, meta 5 %, MENOR_ES_MEJOR
+    S->>S: obtenerValorKpi(MERMA)
+    S->>PE: consultarMerma(null, null)
+    S->>CO: (misma consulta, UNION ALL)
+    S->>S: calcularMerma(filas).porcentaje
+    S->>S: calcularSemaforo(valor, meta, umbrales)
+    S->>S: registrarAvisoSiCambioARojo() si hay valor y color
+    S-->>C: kpis con valor, meta, desviación y color
+    C-->>F: HTTP 200
+    F-->>W: datos.kpis
+    W-->>P: Tarjeta «Merma de materia prima» con % y color, o «Sin datos»
+    end
