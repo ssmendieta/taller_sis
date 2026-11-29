@@ -1,3 +1,4 @@
+import { prepararExportacionKpis, DatosExportacionKpis } from './exportacion-kpis';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { FiltroDashboardDto, FiltroRankingDto, FiltroSerieSemanalDto } from './dto/filtro-dashboard.dto';
@@ -521,7 +522,7 @@ export class DashboardService {
     return null;
   }
 
-  async obtenerKpisConSemaforo(filtro: FiltroDashboardDto = {}): Promise<KpisSemaforoResponse> {
+  async obtenerKpisConSemaforo(filtro: FiltroDashboardDto = {}, registrarAvisos = true): Promise<KpisSemaforoResponse> {
     const metas = await this.listarMetas();
     const { fechaDesde, fechaHasta, strDesde, strHasta } = this.parsearFechas(filtro);
     const conPeriodo = Boolean(fechaDesde || fechaHasta);
@@ -541,7 +542,7 @@ export class DashboardService {
           { umbralAmarilloPct: m.umbralAmarilloPct, umbralRojoPct: m.umbralRojoPct },
           m.sentido,
         );
-        if (!conPeriodo) {
+        if (!conPeriodo && registrarAvisos) {
           await this.registrarAvisoSiCambioARojo(m.kpi, valor, m.meta, color);
         }
         const base = {
@@ -570,6 +571,12 @@ export class DashboardService {
       }),
     );
     return { kpis };
+  }
+
+  // ABC-516: solo lectura, incluso en todo el historial; exportar no genera avisos.
+  async obtenerDatosExportacion(filtro: FiltroDashboardDto = {}): Promise<DatosExportacionKpis> {
+    const { kpis } = await this.obtenerKpisConSemaforo(filtro, false);
+    return prepararExportacionKpis('logistica', filtro, kpis);
   }
 
   // ===== ABC-512: detalle de un KPI =====
