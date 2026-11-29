@@ -1,16 +1,16 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { FiltroDashboardDto } from './dto/filtro-dashboard.dto';
+import { FiltroDashboardDto, FiltroRankingDto, FiltroSerieSemanalDto } from './dto/filtro-dashboard.dto';
 import { GuardarMetaKpiDto } from './dto/guardar-meta-kpi.dto';
 import { calcularSemaforo } from './semaforo';
 import { calcularComparacionPeriodo, calcularPeriodoAnterior } from './periodo-anterior';
+import { generarRangoSemanas } from './serie-semanal';
 import { calcularUsoCapacidad, FilaUsoCapacidad } from './uso-capacidad';
 import {
   agruparPorRecurso, calcularEntregasATiempo, calcularIncidenciasRuta, deRecurso,
   FilaEntrega, FilaIncidenciasRuta, ZONA_HORARIA_NEGOCIO,
 } from './kpis-recurso';
-import { FiltroRankingDto } from './dto/filtro-dashboard.dto';
-import { AvisoKpiResponse, AvisosSinLeerResponse, DetalleKpiResponse, RankingKpisResponse, KpisSemaforoResponse, MetaKpiResponse } from './dashboard.interface';
+import { AvisoKpiResponse, AvisosSinLeerResponse, DetalleKpiResponse, RankingKpisResponse, KpisSemaforoResponse, MetaKpiResponse, SerieSemanalKpiResponse } from './dashboard.interface';
 import { MetricasDashboardLogisticaResponse, TiempoAtencionResponse } from './dashboard.interface';
 
 /** KPIs que este servicio administra (ABC-495). */
@@ -754,5 +754,35 @@ export class DashboardService {
       [KPIS_DEL_SERVICIO],
     );
     return { total: Number(filas?.[0]?.total ?? 0) };
+  }
+
+  /** ABC-508: serie semanal ordenada de un KPI (semanas sin datos en null). */
+  async obtenerSerieSemanal(kpi: string, filtro: FiltroSerieSemanalDto = {}): Promise<SerieSemanalKpiResponse> {
+    if (!KPIS_DEL_SERVICIO.includes(kpi)) {
+      throw new NotFoundException(`El KPI "${kpi}" no existe.`);
+    }
+    const { fechaHasta } = this.parsearFechas({ hasta: filtro.hasta });
+    const semanas = filtro.semanas ?? 8;
+    const rangos = generarRangoSemanas(semanas, fechaHasta ?? new Date());
+    const puntos = await Promise.all(
+      rangos.map(async (r) => ({
+        semana: r.semana,
+        desde: r.strDesde,
+        hasta: r.strHasta,
+        valor: await this.obtenerValorKpi(kpi, {
+          desde: r.desde,
+          hasta: r.hasta,
+          strDesde: r.strDesde,
+          strHasta: r.strHasta,
+        }),
+      })),
+    );
+    const unidad = kpi === 'TIEMPO_ATENCION' ? 'horas' : kpi === 'INCIDENCIAS_RUTA' ? 'por 100' : '%';
+    return {
+      kpi,
+      unidad,
+      semanas: rangos.length,
+      puntos,
+    };
   }
 }

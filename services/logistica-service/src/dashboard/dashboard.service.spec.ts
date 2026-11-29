@@ -805,3 +805,33 @@ describe('DashboardService: comparación con periodo anterior (ABC-504)', () => 
     });
   });
 });
+
+describe('DashboardService: serie semanal (ABC-508)', () => {
+  it('devuelve 8 semanas por defecto, respeta unidad y deja semanas sin datos en null', async () => {
+    const queryMock = jest.fn(async (_sql: string, params: unknown[] = []) => {
+      const desde = params[0] instanceof Date ? params[0].toISOString().slice(0, 10) : String(params[0] ?? '');
+      if (desde === '2026-11-23') {
+        return [{ ruta_id: '1', fecha_programada: '2026-11-25', estado: 'COMPLETADA', vehiculo_externo_id: 'V1', chofer_externo_id: 'C1', entregas: 10, incidencias: 2 }];
+      }
+      return [];
+    });
+    const service = new DashboardService({ query: queryMock } as unknown as DataSource);
+    const serie = await service.obtenerSerieSemanal('INCIDENCIAS_RUTA', { hasta: '2026-11-29' });
+
+    expect(serie.kpi).toBe('INCIDENCIAS_RUTA');
+    expect(serie.unidad).toBe('por 100');
+    expect(serie.semanas).toBe(8);
+    expect(serie.puntos).toHaveLength(8);
+    expect(serie.puntos[7]).toMatchObject({ desde: '2026-11-23', hasta: '2026-11-29', valor: 20 });
+    expect(serie.puntos[0].valor).toBeNull();
+  });
+
+  it('rechaza KPI inválido con 404 y respeta rango personalizado', async () => {
+    const service = new DashboardService({ query: jest.fn(async () => []) } as unknown as DataSource);
+    await expect(service.obtenerSerieSemanal('FPY')).rejects.toThrow(NotFoundException);
+    const serie = await service.obtenerSerieSemanal('TIEMPO_ATENCION', { semanas: 3, hasta: '2026-11-29' });
+    expect(serie.unidad).toBe('horas');
+    expect(serie.puntos).toHaveLength(3);
+    expect(serie.puntos.every((p) => p.valor === null)).toBe(true);
+  });
+});

@@ -16,9 +16,9 @@ import {
 } from '@nestjs/common';
 import { PermisoProduccionGuard, PERMISO_PRODUCCION } from '../auth/permiso-produccion.guard';
 import { DashboardService } from './dashboard.service';
-import { FiltroDashboardDto } from './dto/filtro-dashboard.dto';
+import { FiltroDashboardDto, FiltroSerieSemanalDto } from './dto/filtro-dashboard.dto';
 import { GuardarMetaKpiDto } from './dto/guardar-meta-kpi.dto';
-import { AvisoKpiResponse, AvisosSinLeerResponse, DetalleKpiResponse, KpisSemaforoResponse, MetaKpiResponse } from './dashboard.interface';
+import { AvisoKpiResponse, AvisosSinLeerResponse, DetalleKpiResponse, KpisSemaforoResponse, MetaKpiResponse, SerieSemanalKpiResponse } from './dashboard.interface';
 import { MetricasDashboardResponse } from './dashboard.interface';
 
 // ABC-324: Métricas e indicadores del dashboard de producción (ABC-106).
@@ -91,6 +91,16 @@ export class DashboardController {
   @SetMetadata(PERMISO_PRODUCCION, 'ordenes.consultar')
   marcarAvisoLeido(@Param('id', ParseIntPipe) id: number): Promise<AvisoKpiResponse> {
     return this.dashboardService.marcarAvisoLeido(id);
+  }
+
+  // ABC-508: serie semanal de un KPI.
+  @Get('kpis/:kpi/serie-semanal')
+  @SetMetadata(PERMISO_PRODUCCION, 'ordenes.consultar')
+  obtenerSerieSemanal(
+    @Param('kpi') kpi: string,
+    @Query() query: FiltroSerieSemanalDto,
+  ): Promise<SerieSemanalKpiResponse> {
+    return this.dashboardService.obtenerSerieSemanal(kpi, query);
   }
 
   // ABC-512: registros detrás de un KPI, con el mismo criterio de su cálculo.

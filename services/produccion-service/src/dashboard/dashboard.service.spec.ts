@@ -799,3 +799,32 @@ describe('DashboardService: comparación con periodo anterior (ABC-504)', () => 
     });
   });
 });
+
+describe('DashboardService: serie semanal (ABC-508)', () => {
+  it('devuelve 8 semanas por defecto en orden cronológico y null en semanas sin datos', async () => {
+    const queryMock = jest.fn(async (_sql: string, params: unknown[] = []) => {
+      const desde = params[0] instanceof Date ? params[0].toISOString().slice(0, 10) : '';
+      if (desde === '2026-11-23') return [{ conformes_primera: 9, evaluadas: 10 }];
+      return [{ conformes_primera: 0, evaluadas: 0 }];
+    });
+    const service = new DashboardService({ query: queryMock } as unknown as DataSource);
+    const serie = await service.obtenerSerieSemanal('FPY', { hasta: '2026-11-29' });
+
+    expect(serie.kpi).toBe('FPY');
+    expect(serie.unidad).toBe('%');
+    expect(serie.semanas).toBe(8);
+    expect(serie.puntos).toHaveLength(8);
+    expect(serie.puntos[0].desde < serie.puntos[7].desde).toBe(true);
+    expect(serie.puntos[7]).toMatchObject({ desde: '2026-11-23', hasta: '2026-11-29', valor: 90 });
+    expect(serie.puntos[6].valor).toBeNull();
+  });
+
+  it('rechaza KPI inválido con 404 y respeta semanas personalizadas', async () => {
+    const service = new DashboardService({ query: jest.fn(async () => []) } as unknown as DataSource);
+    await expect(service.obtenerSerieSemanal('INEXISTENTE')).rejects.toThrow(NotFoundException);
+    const serie = await service.obtenerSerieSemanal('TIEMPO_CICLO', { semanas: 4, hasta: '2026-11-29' });
+    expect(serie.unidad).toBe('horas');
+    expect(serie.puntos).toHaveLength(4);
+    expect(serie.puntos.every((p) => p.valor === null)).toBe(true);
+  });
+});

@@ -269,4 +269,15 @@ describe('Dashboard HTTP (ABC-495): metas de KPI y semáforo', () => {
   it('PUT responde 404 si el KPI no existe', async () => {
     expect((await llamar('PUT', '/dashboard/kpis/metas/NO_EXISTE', 'supervisor', cuerpoValido)).status).toBe(404);
   });
+
+  it('GET /dashboard/kpis/:kpi/serie-semanal devuelve serie y valida KPI y semanas (ABC-508)', async () => {
+    queryMock.mockResolvedValue([{ conformes_primera: 0, evaluadas: 0 }]);
+    const ok = await llamar('GET', '/dashboard/kpis/FPY/serie-semanal?semanas=3&hasta=2026-11-29', 'soloConsulta');
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ kpi: 'FPY', unidad: '%', semanas: 3 });
+    expect((ok.body as { puntos: unknown[] }).puntos).toHaveLength(3);
+
+    expect((await llamar('GET', '/dashboard/kpis/NO_EXISTE/serie-semanal', 'soloConsulta')).status).toBe(404);
+    expect((await llamar('GET', '/dashboard/kpis/FPY/serie-semanal?semanas=0', 'soloConsulta')).status).toBe(400);
+  });
 });

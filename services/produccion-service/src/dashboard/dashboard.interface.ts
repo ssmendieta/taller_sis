@@ -75,8 +75,9 @@ export interface MetricasDashboardResponse {
 import type { SentidoKpi } from './entities/meta-kpi.entity';
 import type { ColorSemaforo } from './semaforo';
 import type { ComparacionPeriodoKpi } from './periodo-anterior';
+import type { PuntoSerieSemanalKpi, SerieSemanalKpiResponse } from './serie-semanal';
 
-export type { ComparacionPeriodoKpi };
+export type { ComparacionPeriodoKpi, PuntoSerieSemanalKpi, SerieSemanalKpiResponse };
 
 export interface MetaKpiResponse {
   kpi: string;
