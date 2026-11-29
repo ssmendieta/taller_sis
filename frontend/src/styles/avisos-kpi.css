@@ -1,14 +1,34 @@
-/* ABC-501: avisos de KPI en rojo en la barra lateral. */
-.avisos-kpi { padding: 8px 12px; }
-.avisos-kpi-boton { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 8px 10px; border: 1px solid var(--ts-border); border-radius: var(--ts-radius-control); background: var(--ts-surface); color: var(--ts-text); font: inherit; font-size: 0.82rem; cursor: pointer; }
-.avisos-kpi-contador { min-width: 20px; padding: 1px 6px; border-radius: 10px; background: var(--ts-danger); color: #fff; font-size: 0.72rem; font-weight: 700; text-align: center; }
-.avisos-kpi-panel { margin-top: 8px; max-height: 320px; overflow-y: auto; border: 1px solid var(--ts-border); border-radius: var(--ts-radius-control); background: var(--ts-surface); }
-.avisos-kpi-estado { margin: 0; padding: 10px; font-size: 0.78rem; color: var(--ts-secondary); }
-.avisos-kpi-estado p { margin: 0 0 6px; }
-.avisos-kpi-error { color: var(--ts-danger); }
-.avisos-kpi-lista { list-style: none; margin: 0; padding: 0; }
-.avisos-kpi-item { display: flex; flex-direction: column; gap: 3px; padding: 10px; border-bottom: 1px solid var(--ts-border); font-size: 0.78rem; }
-.avisos-kpi-item:last-child { border-bottom: 0; }
-.avisos-kpi-item[data-leido] { opacity: 0.65; }
-.avisos-kpi-fecha { color: var(--ts-secondary); font-size: 0.72rem; }
-.avisos-kpi-acciones { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+/* ABC-501: indicador de avisos de KPI en la barra lateral y su ventana modal. */
+.avisos-kpi { margin-top: 2px; }
+.avisos-kpi-boton { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: var(--ts-radius-control); background: transparent; color: #3a3a3c; font: inherit; font-size: 0.82rem; text-align: left; cursor: pointer; transition: background var(--ts-ease); }
+.avisos-kpi-boton:hover { background: var(--ts-row-hover); color: var(--ts-text); }
+.avisos-kpi-texto { flex: 1; }
+.avisos-kpi-contador { min-width: 20px; box-sizing: border-box; padding: 1px 6px; border-radius: 10px; background: var(--ts-danger); color: #fff; font-size: 0.72rem; font-weight: 700; text-align: center; }
+
+.avisos-kpi-modal { width: min(560px, calc(100vw - 32px)); max-height: min(85vh, 720px); margin: auto; padding: 0; overflow: hidden; border: 0; border-radius: var(--ts-radius-modal); background: var(--ts-surface); color: var(--ts-text); box-shadow: var(--ts-shadow-raised); }
+.avisos-kpi-modal[open] { display: flex; flex-direction: column; }
+.avisos-kpi-modal::backdrop { background: rgb(29 29 31 / 0.4); }
+.avisos-kpi-cabecera { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 22px 14px; border-bottom: 1px solid var(--ts-border-soft); }
+.avisos-kpi-cabecera h2 { margin: 0 0 4px; font-size: 1.05rem; font-weight: 600; letter-spacing: -0.01em; }
+.avisos-kpi-cabecera p { margin: 0; color: var(--ts-secondary); font-size: 0.83rem; }
+.avisos-kpi-cerrar { width: 32px; height: 32px; flex: 0 0 32px; padding: 0; border: 0; border-radius: var(--ts-radius-control); background: transparent; color: var(--ts-secondary); font: inherit; font-size: 1.35rem; line-height: 1; cursor: pointer; }
+.avisos-kpi-cerrar:hover { background: var(--ts-row-hover); color: var(--ts-text); }
+
+.avisos-kpi-cuerpo { min-height: 0; overflow-y: auto; padding: 16px 22px 22px; }
+.avisos-kpi-estado { margin: 0; padding: 20px 0; color: var(--ts-secondary); font-size: 0.85rem; text-align: center; }
+.avisos-kpi-error { margin-bottom: 12px; }
+.avisos-kpi-lista { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.avisos-kpi-item { padding: 14px 16px; border: 1px solid var(--ts-border); border-left: 4px solid var(--ts-danger); border-radius: var(--ts-radius-card); }
+.avisos-kpi-item[data-leido] { border-left-color: var(--ts-border); background: var(--ts-surface-soft); }
+.avisos-kpi-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.avisos-kpi-fecha { color: var(--ts-secondary); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.avisos-kpi-item h3 { margin: 10px 0 8px; font-size: 0.92rem; font-weight: 600; }
+.avisos-kpi-cifras { display: flex; flex-wrap: wrap; gap: 32px; margin: 0; }
+.avisos-kpi-cifras dt { color: var(--ts-secondary); font-size: 0.72rem; }
+.avisos-kpi-cifras dd { margin: 2px 0 0; font-size: 1.1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.avisos-kpi-cifras .avisos-kpi-valor { color: var(--ts-danger); }
+.avisos-kpi-item[data-leido] .avisos-kpi-valor { color: var(--ts-secondary); }
+.avisos-kpi-acciones { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.avisos-kpi-leido { margin-right: auto; color: var(--ts-secondary); font-size: 0.78rem; }
+
+.avisos-kpi-boton:focus-visible, .avisos-kpi-cerrar:focus-visible { outline: 2px solid var(--ts-accent); outline-offset: 1px; }

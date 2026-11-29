@@ -234,12 +234,10 @@ export default function DemandasPage() {
           verbo="Crear orden"
           peligro={false}
           cargando={creando}
+          error={errorCrear}
           alCancelar={() => { setPendiente(null); setErrorCrear(""); }}
           alConfirmar={confirmarCreacion}
         />
-      )}
-      {errorCrear && (
-        <p className="ts-feedback ts-error" role="alert" style={{ marginTop: 16 }}>{errorCrear}</p>
       )}
     </div>
   );

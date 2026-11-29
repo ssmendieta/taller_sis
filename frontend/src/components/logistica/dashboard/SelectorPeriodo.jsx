@@ -17,7 +17,7 @@ const ATAJOS = [
 ];
 
 // ABC-330: selector de período en una fila, encima de los widgets.
-export default function SelectorPeriodo({ periodo, alCambiar, deshabilitado }) {
+export default function SelectorPeriodo({ periodo, alCambiar, deshabilitado, id = "dash", etiqueta = "Período del tablero" }) {
   const [desde, setDesde] = useState(periodo.desde);
   const [hasta, setHasta] = useState(periodo.hasta);
   const [error, setError] = useState("");
@@ -45,7 +45,7 @@ export default function SelectorPeriodo({ periodo, alCambiar, deshabilitado }) {
   })?.clave;
 
   return (
-    <form className="dash-periodo" onSubmit={aplicar} aria-label="Período del tablero">
+    <form className="dash-periodo" onSubmit={aplicar} aria-label={etiqueta}>
       <div className="ts-btn-group" role="group" aria-label="Períodos rápidos">
         {ATAJOS.map((a) => (
           <button
@@ -60,11 +60,11 @@ export default function SelectorPeriodo({ periodo, alCambiar, deshabilitado }) {
           </button>
         ))}
       </div>
-      <label htmlFor="dash-desde">Desde
-        <input id="dash-desde" type="date" value={desde} onChange={(e) => setDesde(e.target.value)} />
+      <label htmlFor={`${id}-desde`}>Desde
+        <input id={`${id}-desde`} type="date" value={desde} onChange={(e) => setDesde(e.target.value)} />
       </label>
-      <label htmlFor="dash-hasta">Hasta
-        <input id="dash-hasta" type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} />
+      <label htmlFor={`${id}-hasta`}>Hasta
+        <input id={`${id}-hasta`} type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} />
       </label>
       <button type="submit" className="ts-btn ts-btn--sm" disabled={deshabilitado}>Aplicar</button>
       {error && <p className="ts-modal-error" role="alert">{error}</p>}

@@ -7,6 +7,16 @@ import { DemandaController, PERMISO_CONSULTAR_DEMANDAS } from './demanda.control
 import { DemandaService } from './demanda.service';
 import { Demanda } from './entities/demanda.entity';
 
+describe('ABC-450: unidades del cumplimiento para su presentación', () => {
+  it('expone las unidades distintas para que la vista pueda evitar totales mezclados', async () => {
+    const demandaRepo = { findOne: jest.fn().mockResolvedValue({ id: '7', items: [
+      { cantidad: 100, unidad: 'kg' }, { cantidad: 5, unidad: 'unidad' }, { cantidad: 10, unidad: 'kg' },
+    ] }) };
+    const service = new DemandaService(demandaRepo as any, { find: jest.fn().mockResolvedValue([]) } as any);
+    expect((await service.obtenerCumplimiento('7')).unidades).toEqual(['kg', 'unidad']);
+  });
+});
+
 function crearLoteRepoMock(filas: Array<{ ordenId: string; totalProducido: string }>) {
   const qb = {
     select: jest.fn().mockReturnThis(),

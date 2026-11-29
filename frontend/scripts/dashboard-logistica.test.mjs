@@ -2,10 +2,12 @@ import { before, after, beforeEach, afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import Renderer, { act } from 'react-test-renderer';
+import { MemoryRouter } from 'react-router-dom';
 import { createServer } from 'vite';
 
 // ABC-330: widgets de boletas, rutas y entregas con filtro de período (datos de ABC-328).
 let vite, Widgets, root, llamadas, responder, rankings, responderRanking;
+const ATENCION = 'Tiempo de atención del período';
 const originales = Object.fromEntries(['fetch', 'sessionStorage', 'localStorage'].map((k) => [k, globalThis[k]]));
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
 const metricas = (n) => ({
@@ -16,6 +18,8 @@ const metricas = (n) => ({
   entregas: { total_paradas: 4 * n, entregadas: 2 * n, pendientes: 2 * n, anuladas: 0, porcentaje_efectividad: 50 },
   incidencias: { boletas_anuladas: n, rutas_canceladas: 0, entregas_anuladas: 0, total: n },
   volumen_carga: { total_items: 0, cantidad_total: 0 },
+  tiempo_atencion: { promedio_horas: 12.5 * n, solicitudes_entregadas: 2 * n, unidad: 'horas' },
+  entregas_a_tiempo: { porcentaje: n === 0 ? null : n === 1 ? 50 : 75, a_tiempo: n === 0 ? 0 : n === 1 ? 1 : 3, entregadas: 2 * n, unidad: '%' },
   uso_capacidad: { porcentaje: 62.5, rutas_calculables: 3, rutas_no_calculables: 1,
     por_vehiculo: [
       { vehiculo_externo_id: 'VEH-1', placa: 'AAA-1', porcentaje: 75, rutas_calculables: 2, rutas_no_calculables: 0 },
@@ -41,7 +45,6 @@ before(async () => {
     optimizeDeps: { noDiscovery: true, include: [] }, esbuild: { jsx: 'automatic' },
     plugins: [{ name: 'css-vacio', enforce: 'pre', load(id) { if (id.endsWith('.css')) return ''; } }] });
   const { default: W } = await vite.ssrLoadModule('/src/components/logistica/dashboard/WidgetsDashboardLogistica.jsx');
-  const { MemoryRouter } = await vite.ssrLoadModule('react-router-dom');
   // El widget enlaza al detalle de KPI: necesita un router.
   Widgets = () => React.createElement(MemoryRouter, null, React.createElement(W));
 });
@@ -69,6 +72,16 @@ async function montar() {
 }
 const texto = () => JSON.stringify(root.toJSON());
 const boton = (etiqueta) => root.root.find((n) => n.type === 'button' && n.children.includes(etiqueta));
+
+test('ABC-483: el widget de puntualidad cambia con el periodo compartido y su detalle lo conserva', async () => {
+  await montar();
+  const widget = () => root.root.findByProps({ 'aria-labelledby': 'puntualidad-titulo' });
+  assert.deepEqual(widget().findByProps({ className: 'dash-grafico-total' }).children, ['50%']);
+  assert.match(widget().findByType('a').props.href, /ENTREGAS_A_TIEMPO\?desde=/);
+  await act(async () => boton('Todo').props.onClick());
+  assert.equal(widget().findByType('a').props.href, '/logistica/kpis/ENTREGAS_A_TIEMPO');
+  assert.deepEqual(widget().findByProps({ className: 'dash-grafico-total' }).children, ['75%']);
+});
 const anchos = () => root.root.findAll((n) => n.props?.className === 'dash-barra').map((n) => n.props.style.width);
 const cifra = (titulo) => {
   const tarjeta = root.root.findAll((n) => n.props?.className === 'dash-cifra').find((n) => n.children[0].children[0] === titulo);
@@ -89,13 +102,48 @@ test('carga los últimos 30 días por el gateway con el token', async () => {
 
 test('los widgets cambian al filtrar el período', async () => {
   await montar();
-  const antes = { rutas: cifra('Rutas en tránsito'), entregas: cifra('Entregas completadas'), emitidas: cifra('Boletas emitidas') };
+  const leer = () => ({ rutas: cifra('Rutas en tránsito'), atencion: cifra(ATENCION), emitidas: cifra('Boletas emitidas') });
+  const antes = leer();
   await act(async () => boton('Todo').props.onClick());
   assert.deepEqual(llamadas.at(-1).params, {});
-  assert.notDeepEqual(
-    { rutas: cifra('Rutas en tránsito'), entregas: cifra('Entregas completadas'), emitidas: cifra('Boletas emitidas') }, antes);
+  assert.notDeepEqual(leer(), antes);
   assert.equal(cifra('Boletas emitidas'), '8');
-  assert.equal(cifra('Entregas completadas'), '75%');
+  assert.equal(cifra(ATENCION), '25 horas');
+});
+
+// ABC-479: widget de tiempo de atención.
+const conTiempo = (tiempo) => () => json({ ...metricas(1), tiempo_atencion: tiempo });
+
+test('tiempo de atención: valor del backend con unidad y solicitudes, sin efectividad', async () => {
+  await montar();
+  assert.equal(cifra(ATENCION), '12,5 horas');
+  assert.match(texto(), /2 solicitudes entregadas/);
+  assert.doesNotMatch(texto(), /Entregas completadas|[Ee]fectividad/);
+});
+
+test('tiempo de atención: sin entregas muestra "Sin datos"', async () => {
+  responder = conTiempo({ promedio_horas: null, solicitudes_entregadas: 0, unidad: 'horas' });
+  await montar();
+  assert.equal(cifra(ATENCION), 'Sin datos');
+  assert.match(texto(), /0 solicitudes entregadas/);
+});
+
+test('tiempo de atención: 0 horas es un valor válido', async () => {
+  responder = conTiempo({ promedio_horas: 0, solicitudes_entregadas: 1, unidad: 'horas' });
+  await montar();
+  assert.equal(cifra(ATENCION), '0 horas');
+  assert.match(texto(), /1 solicitud entregada"/);
+});
+
+test('un error al cambiar de período no deja las cifras del período anterior', async () => {
+  await montar();
+  responder = () => json({ message: 'Servicio caído' }, 500);
+  await act(async () => boton('Todo').props.onClick());
+  assert.match(texto(), /Servicio caído/);
+  assert.doesNotMatch(texto(), /Tiempo de atención del período|12,5 horas/);
+  responder = () => json(metricas(2));
+  await act(async () => boton('Reintentar').props.onClick());
+  assert.equal(cifra(ATENCION), '25 horas');
 });
 
 test('un período personalizado envía desde y hasta', async () => {
@@ -256,4 +304,39 @@ test('ranking: un error se informa sin ocultar los widgets', async () => {
   await montar();
   assert.match(texto(), /Ranking caído/);
   assert.match(texto(), /Boletas por estado/);
+});
+
+test('ranking: lista vacía muestra mensaje informativo (ABC-521)', async () => {
+  responderRanking = () => json({
+    dimension: 'CHOFER',
+    periodo: { desde: null, hasta: null },
+    filas: [],
+    totales: {
+      entregas_a_tiempo: { porcentaje: null, a_tiempo: 0, entregadas: 0, unidad: '%' },
+      incidencias_ruta: { por_100: null, incidencias: 0, entregas: 0, unidad: 'por 100' },
+      uso_capacidad: { porcentaje: null, rutas_calculables: 0, rutas_no_calculables: 0 },
+    },
+  });
+  await montar();
+  assert.match(texto(), /No hay choferes ni vehículos registrados/);
+});
+
+test('ranking: sin valores distintos no resalta mejor ni peor (ABC-530)', async () => {
+  responderRanking = () => json({
+    dimension: 'CHOFER',
+    periodo: { desde: null, hasta: null },
+    filas: [{
+      id: 'CHO-1', nombre: 'Ana', sin_datos: false,
+      entregas_a_tiempo: { porcentaje: 100, a_tiempo: 2, entregadas: 2 },
+      incidencias_ruta: { por_100: 0, incidencias: 0, entregas: 2 },
+      uso_capacidad: { porcentaje: 80, rutables: 1 },
+    }],
+    totales: {
+      entregas_a_tiempo: { porcentaje: 100, a_tiempo: 2, entregadas: 2 },
+      incidencias_ruta: { por_100: 0, incidencias: 0, entregas: 2 },
+      uso_capacidad: { porcentaje: 80, rutables: 1 },
+    },
+  });
+  await montar();
+  assert.equal(root.root.findAll((n) => n.type === 'td' && n.props['data-marca']).length, 0);
 });

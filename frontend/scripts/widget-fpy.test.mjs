@@ -12,7 +12,10 @@ let vite, WidgetFpy, Pagina, periodoUltimosDias, raiz, llamadas, responder;
 
 const M = '/api/produccion/dashboard/metricas';
 // Forma de la respuesta de ABC-470: 90 conformes a la primera de 120 evaluadas = 75 %.
-const calidad = (extra = {}) => ({ calidad: { total_evaluado: 120, porcentaje_conformes: 90, porcentaje_defectuosas: 10,
+const calidad = (extra = {}) => ({
+  tiempo_ciclo: { promedio_horas: 5, ordenes_evaluadas: 10, unidad: 'horas' },
+  cumplimiento_fecha: { porcentaje: 80, a_tiempo: 8, total_finalizadas: 10, unidad: '%' },
+  calidad: { total_evaluado: 120, porcentaje_conformes: 90, porcentaje_defectuosas: 10,
   fpy: 75, unidades_conformes_primera: 90, unidades_recuperadas: 18, porcentaje_conformes_final: 90, ...extra } });
 
 before(async () => {

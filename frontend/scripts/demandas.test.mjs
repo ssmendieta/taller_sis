@@ -310,6 +310,24 @@ test("ABC-446 envía el producto elegido y un 409 muestra el error y refresca", 
   assert.ok(llamadas.slice(antes).some((l) => l.path.endsWith("/demandas/planificables")));
 });
 
+test("ABC-446 el rechazo se muestra dentro de la ventana de confirmación", async () => {
+  globalThis.__usuarioDemandas = { id: "1", permisos: ["ordenes.consultar", "ordenes.crear"] };
+  respuestaCrear = () => json({ message: "La fecha programada no puede ser anterior a hoy" }, 400);
+  await abrirPlanificables(() => [planificable()]);
+  await act(async () => botonesCrear()[0].props.onClick());
+  await act(async () => botonesCrear().at(-1).props.onClick());
+
+  const dialogo = root.root.findByProps({ role: "dialog" });
+  const alerta = dialogo.findByProps({ role: "alert" });
+  assert.deepEqual(alerta.children, ["La fecha programada no puede ser anterior a hoy"]);
+  assert.equal(root.root.findAllByProps({ role: "alert" }).length, 1);
+
+  // Al cancelar se cierra la ventana y el error no queda en la página.
+  await act(async () => boton("Cancelar").props.onClick());
+  assert.equal(root.root.findAllByProps({ role: "dialog" }).length, 0);
+  assert.equal(root.root.findAllByProps({ role: "alert" }).length, 0);
+});
+
 test("ABC-446 un producto con orden muestra el enlace en lugar del botón", async () => {
   globalThis.__usuarioDemandas = { id: "1", permisos: ["ordenes.consultar", "ordenes.crear"] };
   await abrirPlanificables(() => [planificable({ id: "9", codigo: "ORD-2026-00009" })]);

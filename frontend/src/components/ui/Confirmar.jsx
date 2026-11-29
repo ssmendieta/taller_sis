@@ -9,6 +9,7 @@ export default function Confirmar({
   verbo = "Confirmar",
   peligro = true,
   cargando = false,
+  error = "",
   alCancelar,
   alConfirmar,
 }) {
@@ -17,6 +18,8 @@ export default function Confirmar({
       <div className="ts-modal" role="dialog" aria-modal="true" aria-labelledby="confirmar-titulo">
         <h2 id="confirmar-titulo">{titulo}</h2>
         <p>{mensaje}</p>
+        {/* div y no p: `.ts-modal > p` pisaría el color de error. */}
+        {error && <div className="ts-modal-error" role="alert">{error}</div>}
         <div className="ts-modal-actions">
           <Boton onClick={alCancelar} disabled={cargando}>Cancelar</Boton>
           <Boton variant={peligro ? "danger" : "primary"} cargando={cargando} textoCargando="Guardando…" onClick={alConfirmar}>

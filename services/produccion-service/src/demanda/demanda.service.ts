@@ -99,6 +99,7 @@ export class DemandaService {
       cantidadPedida,
       cantidadProducida,
       porcentajeCumplido,
+      unidades: [...new Set((demanda.items || []).map((item) => item.unidad).filter(Boolean))],
       ordenes,
     };
   }

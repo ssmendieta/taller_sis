@@ -18,5 +18,7 @@ export interface CumplimientoDemandaDto {
   cantidadPedida: number;
   cantidadProducida: number;
   porcentajeCumplido: number;
+  /** ABC-450: permite evitar totales visuales que mezclen unidades distintas. */
+  unidades?: string[];
   ordenes: OrdenCumplimientoDemandaDto[];
 }

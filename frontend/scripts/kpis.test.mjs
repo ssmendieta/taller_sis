@@ -36,8 +36,10 @@ beforeEach(() => {
   globalThis.__sesionKpis = { id: 7, permisos: [{ codigo: 'logistica.rutas.consultar' }, { codigo: 'ordenes.consultar' }] };
   globalThis.fetch = async (url) => {
     const u = new URL(url);
-    // ABC-471: el widget del FPY consulta las métricas; no cuentan para estas pruebas.
-    if (u.pathname === '/api/produccion/dashboard/metricas') return Response.json({ calidad: { fpy: null, total_evaluado: 0 } });
+    // Los widgets por periodo consultan métricas; no cuentan para estas pruebas del semáforo.
+    if (u.pathname === '/api/produccion/dashboard/metricas') return Response.json({ calidad: { fpy: null, total_evaluado: 0 },
+      tiempo_ciclo: { promedio_horas: null, ordenes_evaluadas: 0 },
+      cumplimiento_fecha: { porcentaje: null, a_tiempo: 0, total_finalizadas: 0 } });
     llamadas.push(u);
     const r = respuestas[u.pathname];
     return r ? r() : Response.json({ message: 'sin simular' }, { status: 500 });

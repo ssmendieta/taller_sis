@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { obtenerMetricasDashboardLogistica } from "../../../services/dashboardLogisticaService.js";
+import { formatearKpi } from "../../../services/kpis.js";
 import GraficoBarrasEstado from "./GraficoBarrasEstado.jsx";
 import WidgetUsoCapacidad from "./WidgetUsoCapacidad.jsx";
+import WidgetEntregasATiempo from "./WidgetEntregasATiempo.jsx";
 import RankingRecursos from "./RankingRecursos.jsx";
 import SelectorPeriodo, { periodoUltimosDias } from "./SelectorPeriodo.jsx";
 import "../../../styles/dashboard-logistica.css";
@@ -45,6 +47,19 @@ export function seriesDashboard(m) {
   };
 }
 
+// ABC-479: promedio desde la solicitud de salida hasta su entrega, en el período
+// (la tarjeta de KPI de arriba usa todo el historial). null = sin datos; 0 es válido.
+function WidgetTiempoAtencion({ tiempo }) {
+  const solicitudes = tiempo?.solicitudes_entregadas ?? 0;
+  return (
+    <div className="dash-cifra">
+      <span>Tiempo de atención del período</span>
+      <strong>{formatearKpi(tiempo?.promedio_horas, tiempo?.unidad)}</strong>
+      <span>{`${formato.format(solicitudes)} ${solicitudes === 1 ? "solicitud entregada" : "solicitudes entregadas"}`}</span>
+    </div>
+  );
+}
+
 // ABC-330: widgets de boletas, rutas y entregas que cambian con el período elegido
 // (datos de ABC-328). El maquetado general del tablero corresponde a ABC-329.
 export default function WidgetsDashboardLogistica() {
@@ -63,7 +78,11 @@ export default function WidgetsDashboardLogistica() {
       const datos = await obtenerMetricasDashboardLogistica(filtro);
       if (consulta === ultima.current) setMetricas(datos);
     } catch (fallo) {
-      if (consulta === ultima.current) setError(mensajeError(fallo));
+      if (consulta === ultima.current) {
+        // Las cifras del período anterior no deben quedar bajo el período nuevo.
+        setMetricas(null);
+        setError(mensajeError(fallo));
+      }
     } finally {
       if (consulta === ultima.current) setCargando(false);
     }
@@ -90,9 +109,9 @@ export default function WidgetsDashboardLogistica() {
 
       {series && (
         <>
-          <div className="dash-cifras" aria-live="polite">
+          <div className="dash-cifras" aria-live="polite" data-cargando={cargando || undefined}>
             <div className="dash-cifra"><span>Rutas en tránsito</span><strong>{formato.format(r.rutas_en_curso)}</strong></div>
-            <div className="dash-cifra"><span>Entregas completadas</span><strong>{`${r.porcentaje_entregas_completadas}%`}</strong></div>
+            <WidgetTiempoAtencion tiempo={metricas.tiempo_atencion} />
             <div className="dash-cifra"><span>Boletas emitidas</span><strong>{formato.format(r.boletas_emitidas)}</strong></div>
             <div className="dash-cifra"><span>Incidencias</span><strong>{formato.format(r.total_incidencias)}</strong></div>
           </div>
@@ -100,6 +119,7 @@ export default function WidgetsDashboardLogistica() {
             <GraficoBarrasEstado id="dash-boletas" titulo="Boletas por estado" unidad="boletas" {...series.boletas} />
             <GraficoBarrasEstado id="dash-rutas" titulo="Rutas por estado" unidad="rutas" {...series.rutas} />
             <GraficoBarrasEstado id="dash-entregas" titulo="Entregas por estado" unidad="entregas" {...series.entregas} />
+            <WidgetEntregasATiempo puntualidad={metricas.entregas_a_tiempo} periodo={periodo} cargando={cargando} />
             {metricas.uso_capacidad && <WidgetUsoCapacidad uso={metricas.uso_capacidad} periodo={periodo} />}
           </div>
           <RankingRecursos periodo={periodo} />

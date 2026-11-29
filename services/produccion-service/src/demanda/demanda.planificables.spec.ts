@@ -122,6 +122,19 @@ describe('ABC-366: consulta exclusiva y sin efectos secundarios', () => {
   });
 });
 
+describe('ABC-445: demanda libre', () => {
+  it('aparece en planificables sin orden en ninguno de sus productos', async () => {
+    const qb = crearQueryBuilder([confirmada], 1);
+    const query = jest.fn().mockResolvedValue([]);
+    const servicio = new DemandaService({ createQueryBuilder: jest.fn().mockReturnValue(qb), query } as any);
+
+    const resultado = await servicio.listarPlanificables({ page: 1, limit: 10 });
+
+    expect(resultado.items.map((d) => d.id)).toEqual(['21']);
+    expect(resultado.items[0].items.map((it) => it.orden)).toEqual([null, null]);
+  });
+});
+
 describe('ABC-446: planificables con órdenes ya creadas', () => {
   it('excluye las demandas con todos sus productos cubiertos e informa la orden de cada producto', async () => {
     const qb = crearQueryBuilder([confirmada], 1);

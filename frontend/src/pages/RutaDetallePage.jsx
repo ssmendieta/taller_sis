@@ -136,9 +136,9 @@ export default function RutaDetallePage() {
     );
   }
 
-  function entregar(parada, observacion) {
+  function entregar(parada, observacion, motivoRetraso) {
     return ejecutar(
-      () => registrarEntrega(ruta.id, parada.id, observacion),
+      () => registrarEntrega(ruta.id, parada.id, observacion, motivoRetraso),
       (actualizada) => actualizada.estado === "COMPLETADA"
         ? `Entrega de la parada ${parada.secuencia} registrada. Todas las entregas válidas están hechas: la ruta quedó completada.`
         : `Entrega de la parada ${parada.secuencia} registrada. La ruta sigue en tránsito.`,
@@ -284,7 +284,8 @@ export default function RutaDetallePage() {
                               accion="Confirmar entrega"
                               accionEnCurso="Registrando…"
                               ayuda="Se registran todas las boletas de la parada."
-                              onEnviar={(observacion) => entregar(parada, observacion)}
+                              pedirMotivoRetraso
+                              onEnviar={(observacion, motivoRetraso) => entregar(parada, observacion, motivoRetraso)}
                               onCancelar={() => setParadaAbierta(null)}
                             />
                           </td>
