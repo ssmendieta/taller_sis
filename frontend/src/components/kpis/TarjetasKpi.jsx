@@ -2,42 +2,68 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { BadgeSemaforo } from "../ui/Badges.jsx";
 import { AREAS_KPI, formatearKpi, mensajeErrorKpi, NOMBRES_KPI } from "../../services/kpis.js";
+import ComparacionKpi, { etiquetaPeriodo } from "./ComparacionKpi.jsx";
+import SelectorPeriodo, { PERIODO_TODO } from "../logistica/dashboard/SelectorPeriodo.jsx";
 import "../../styles/dashboard-logistica.css";
 
-// ABC-497: valor, meta y semáforo de los KPIs del área. El color lo decide el backend
-// con todo el historial; cada tarjeta abre el detalle de sus registros (ABC-513).
-export default function TarjetasKpi({ area }) {
+// ABC-505: una consulta para el valor, meta, semáforo y comparación del mismo periodo.
+export default function TarjetasKpi({ area, periodo: periodoExterno }) {
   const { listar } = AREAS_KPI[area];
+  const [periodoElegido, setPeriodoElegido] = useState(PERIODO_TODO);
+  const [comparar, setComparar] = useState(true);
+  const periodo = periodoExterno ?? periodoElegido;
   const [kpis, setKpis] = useState(null);
   const [error, setError] = useState("");
+  const [cargando, setCargando] = useState(true);
   const ultima = useRef(0);
 
   const cargar = useCallback(async () => {
     const consulta = ++ultima.current;
     setError("");
+    setCargando(true);
+    setKpis(null);
     try {
-      const datos = await listar();
+      const datos = await listar(periodo);
+      if (!Array.isArray(datos?.kpis)) throw new Error("La respuesta de KPIs no es válida.");
       if (consulta === ultima.current) setKpis(datos.kpis);
     } catch (fallo) {
       if (consulta === ultima.current) setError(mensajeErrorKpi(fallo));
+    } finally {
+      if (consulta === ultima.current) setCargando(false);
     }
-  }, [listar]);
+  }, [listar, periodo.desde, periodo.hasta]);
 
   useEffect(() => {
     cargar();
     return () => { ultima.current += 1; };
   }, [cargar]);
 
+  const consulta = new URLSearchParams();
+  for (const campo of ["desde", "hasta"]) if (periodo[campo]) consulta.set(campo, periodo[campo]);
+  const sufijo = consulta.size ? `?${consulta}` : "";
+
   return (
-    <section className="dash-kpis" aria-label="KPIs y metas" aria-busy={!kpis && !error}>
-      <h2>KPIs y metas (todo el historial)</h2>
+    <section className="dash-kpis" aria-label="KPIs y metas" aria-busy={cargando}>
+      <h2>{`KPIs y metas (${etiquetaPeriodo(periodo)})`}</h2>
+      {periodoExterno === undefined && <SelectorPeriodo periodo={periodo} alCambiar={setPeriodoElegido}
+        id={`kpis-${area}`} etiqueta="Periodo de estas tarjetas de KPI" deshabilitado={cargando} />}
+      <div className="dash-periodo">
+        <label htmlFor={`comparacion-${area}`}>Comparación
+          <select id={`comparacion-${area}`} value={comparar ? "anterior" : "ninguna"} onChange={(e) => setComparar(e.target.value === "anterior")}>
+            <option value="anterior">Con el periodo anterior</option>
+            <option value="ninguna">No mostrar comparación</option>
+          </select>
+        </label>
+      </div>
+      <p className="dash-nota">Este periodo se aplica a estas tarjetas y su detalle. Los otros widgets conservan sus propios filtros.</p>
+      {comparar && !(periodo.desde && periodo.hasta) && <p className="dash-nota">Selecciona desde y hasta para comparar con el periodo anterior de igual duración.</p>}
       {error && (
         <div className="ts-feedback ts-error" role="alert">
           <p>{error}</p>
           <button type="button" className="ts-btn" onClick={cargar}>Reintentar</button>
         </div>
       )}
-      {!kpis && !error && <p className="ts-empty">Cargando KPIs…</p>}
+      {cargando && <p className="ts-empty">Cargando KPIs…</p>}
       {kpis?.length === 0 && <p className="ts-empty">No hay KPIs configurados.</p>}
       {kpis?.length > 0 && (
         <ul className="dash-kpis-lista">
@@ -47,7 +73,9 @@ export default function TarjetasKpi({ area }) {
               <strong>{formatearKpi(k.valor, k.unidad)}</strong>
               <span>{k.meta === null ? "Sin meta" : `Meta: ${formatearKpi(k.meta, k.unidad)}`}</span>
               <BadgeSemaforo color={k.color} />
-              <Link to={`/${area}/kpis/${k.kpi}`} aria-label={`Ver detalle de ${NOMBRES_KPI[k.kpi] ?? k.kpi}`}>Ver detalle</Link>
+              {comparar && periodo.desde && periodo.hasta && <ComparacionKpi kpi={k} />}
+              <Link to={`/${area}/kpis/${k.kpi}${sufijo}`} aria-label={`Ver detalle de ${NOMBRES_KPI[k.kpi] ?? k.kpi}`}>Ver detalle</Link>
+              <Link to={`/${area}/kpis/${k.kpi}/tendencia${periodo.hasta ? `?${new URLSearchParams({ hasta: periodo.hasta })}` : ""}`}>Ver tendencia semanal</Link>
             </li>
           ))}
         </ul>

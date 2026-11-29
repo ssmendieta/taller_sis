@@ -1,0 +1,43 @@
+sequenceDiagram
+    autonumber
+    actor S as Supervisor
+    participant T as TarjetasKpi
+    participant A as Servicio del area
+    participant B as PostgreSQL
+    S->>T: Elige rango y mostrar comparacion
+    T->>A: GET /api/area/dashboard/kpis?desde&hasta con Bearer
+    A->>A: Guard de permiso y validacion de fechas
+    alt Sin sesion, permiso o rango valido
+        A-->>T: 401, 403 o 400
+        T-->>S: Mensaje y reintento sin cifras anteriores
+    else Consulta valida
+        A->>B: Consultar metas del area
+        B-->>A: Meta, unidad, sentido y umbrales
+        loop Cada KPI del area
+            A->>B: Calcular valor en el rango actual
+            B-->>A: Valor o null
+            A->>A: Calcular semaforo con la misma meta
+            opt Rango con ambas fechas
+                A->>A: Calcular periodo anterior de igual duracion
+                A->>B: Calcular valor en el rango anterior
+                B-->>A: Valor anterior o null
+                A->>A: Diferencias y tendencia segun el sentido del KPI
+            end
+        end
+        A-->>T: kpis con valor, meta, color y comparacion si aplica
+        T->>T: Descartar respuestas antiguas; presentar sin recalcular
+        Note over T,A: null no es cero; anterior cero no permite porcentaje relativo
+        T-->>S: Valores, puntos porcentuales o unidad, cambio relativo y flecha
+        opt Ocultar comparacion
+            S->>T: Cambia el selector a No mostrar
+            T->>T: Ocultar comparacion sin otra consulta
+        end
+        opt Ver registros del mismo rango
+            S->>T: Abre Ver detalle
+            T->>A: GET /api/area/dashboard/kpis/kpi/detalle?desde&hasta
+            A->>B: Consultar registros del KPI y rango
+            B-->>A: Registros y valor
+            A-->>T: Detalle del KPI
+            T-->>S: Ordenes, rutas o entregas del periodo
+        end
+    end

@@ -24,6 +24,7 @@ import RutaDetallePage from "../pages/RutaDetallePage.jsx";
 import DashboardLogisticaPage from "../pages/DashboardLogisticaPage.jsx";
 import DashboardProduccionPage from "../pages/DashboardProduccionPage.jsx";
 import DetalleKpiPage from "../pages/DetalleKpiPage.jsx";
+import TendenciaKpiPage from "../pages/TendenciaKpiPage.jsx";
 import MetasKpiPage from "../pages/MetasKpiPage.jsx";
 import { PERMISO_GESTIONAR_METAS } from "../services/metasKpi.js";
 import DemandasPage from "../pages/DemandasPage.jsx";
@@ -238,6 +239,8 @@ export default function AppRoutes() {
         />
         {/* ABC-513: registros detrás de un KPI. */}
         <Route path="/logistica/kpis/:kpi" element={privada(<DetalleKpiPage area="logistica" />, [PERMISO_CONSULTAR_RUTAS])} />
+        <Route path="/logistica/kpis/:kpi/tendencia" element={privada(<TendenciaKpiPage area="logistica" />, [PERMISO_CONSULTAR_RUTAS])} />
+        <Route path="/produccion/kpis/:kpi/tendencia" element={privada(<TendenciaKpiPage area="produccion" />, ["ordenes.consultar"])} />
         <Route path="/produccion/kpis/:kpi" element={privada(<DetalleKpiPage area="produccion" />, ["ordenes.consultar"])} />
         <Route path="/produccion/dashboard" element={privada(<DashboardProduccionPage />, ["ordenes.consultar"])} />
         <Route
