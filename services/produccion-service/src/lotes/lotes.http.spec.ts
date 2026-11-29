@@ -23,6 +23,7 @@ describe('ABC-294: API para crear y consultar lotes', () => {
   let base: string;
   let conformes: string;
   let lotes: Array<{ id: string; codigo: string; ordenId: string; cantidad: string; responsableUsuarioId: string; fechaHora: Date }>;
+  let eventos: Array<Record<string, any>>;
   const httpFetch = global.fetch;
 
   const suma = (valores: string[]) => (valores.reduce((t, v) => t + Math.round(Number(v) * 10000), 0) / 10000).toFixed(4);
@@ -38,7 +39,11 @@ describe('ABC-294: API para crear y consultar lotes', () => {
     findOne: jest.fn(async (_entidad: unknown, { where }: { where: { id: number } }) => (where.id === ORDEN.id ? ORDEN : null)),
     getRepository: (entidad: unknown) => (entidad === Lote ? repositorioLotes : { createQueryBuilder: () => total(() => conformes) }),
     save: jest.fn(async (entidad: unknown, datos: any) => {
-      if (entidad === EventoOutbox) return { ...datos };
+      if (entidad === EventoOutbox) {
+        const evento = { ...datos, aggregateId: String(datos.aggregateId), intentos: 0, ultimoError: null, creadoEn: new Date() };
+        eventos.push(evento);
+        return evento;
+      }
       const lote = { id: String(lotes.length + 1), ...datos, fechaHora: new Date() };
       lotes.push(lote);
       return lote;
@@ -58,7 +63,9 @@ describe('ABC-294: API para crear y consultar lotes', () => {
     const module = await Test.createTestingModule({
       controllers: [LotesController],
       providers: [LotesService, PermisoProduccionGuard,
-        { provide: DataSource, useValue: { transaction, getRepository: (entidad: unknown) => (entidad === Lote ? { createQueryBuilder: () => consultaPorOrden('') } : undefined) } }],
+        { provide: DataSource, useValue: { transaction, getRepository: (entidad: unknown) => (entidad === Lote ? { createQueryBuilder: () => consultaPorOrden('') }
+          : entidad === EventoOutbox ? { find: async ({ where }: any) => eventos.filter((e) => e.eventType === where.eventType && where.aggregateId.value.includes(e.aggregateId)) }
+            : undefined) } }],
     }).compile();
     app = module.createNestApplication();
     await app.listen(0, '127.0.0.1');
@@ -69,6 +76,7 @@ describe('ABC-294: API para crear y consultar lotes', () => {
     jest.clearAllMocks();
     conformes = '20.0000';
     lotes = [];
+    eventos = [];
     jest.spyOn(global, 'fetch').mockImplementation(async (_url, init) => {
       const token = (new Headers(init?.headers).get('authorization') ?? '').replace(/^Bearer\s+/i, '');
       const cuenta = CUENTAS[token as keyof typeof CUENTAS];
@@ -108,6 +116,8 @@ describe('ABC-294: API para crear y consultar lotes', () => {
     expect(consulta.body).toEqual([expect.objectContaining({
       codigo: 'L-7', ordenCodigo: 'ORD-0001', cantidad: '20.0000', responsableUsuarioId: '42',
     })]);
+    // ABC-440: el aviso a Inventarios recién registrado queda pendiente de publicar.
+    expect(consulta.body[0].aviso).toMatchObject({ estado: 'PENDIENTE', intentos: 0, error: null });
   });
 
   it('409: con los 20 conformes ya asignados, otro lote por 20 se rechaza sin guardarse', async () => {

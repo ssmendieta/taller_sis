@@ -1,17 +1,53 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { ResultadoConforme } from '../calidad/entities/resultado-conforme.entity';
 import { TipoResultadoCalidad } from '../calidad/entities/tipo-resultado-calidad.enum';
 import { OrdenProduccion } from '../ordenes/entities/orden-produccion.entity';
 import { Lote } from './entities/lote.entity';
 import { registrarDemandaAtendidaSiCorresponde } from '../demanda/demanda-atendida';
 import { crearEventoProductoTerminadoIngresado } from '../integraciones/outbox/crear-evento-producto-terminado-ingresado';
-import { ESTADO_OUTBOX_PENDIENTE, EventoOutbox } from '../integraciones/outbox/entities/evento-outbox.entity';
+import { ESTADO_OUTBOX_PENDIENTE, ESTADO_OUTBOX_PUBLICADO, EventoOutbox } from '../integraciones/outbox/entities/evento-outbox.entity';
+import { PRODUCTO_TERMINADO_INGRESADO_V1 } from '../integraciones/contratos/producto-terminado-ingresado-v1';
 
 export interface CrearLoteInput {
   ordenId: number;
   codigo: string;
   cantidad: number;
+}
+
+/** ABC-440: estado del aviso a Inventarios (ProductoTerminadoIngresado.v1) que ve la pantalla del lote. */
+export type EstadoAvisoInventario = 'PENDIENTE' | 'PUBLICADO' | 'ERROR';
+
+export interface AvisoInventarioLote {
+  estado: EstadoAvisoInventario;
+  /** Publicado: cuándo se confirmó. Error: último intento. Pendiente: cuándo se registró. */
+  fecha: Date | null;
+  intentos: number;
+  /** Mensaje seguro del último fallo; solo en ERROR. */
+  error: string | null;
+  /** Próximo reintento programado; solo en ERROR. */
+  proximoIntento: Date | null;
+}
+
+/**
+ * El outbox reintenta sin estado terminal de error: un fallo deja el evento PENDIENTE
+ * con ultimo_error hasta que se publica. Se muestra ERROR mientras haya un fallo sin publicar.
+ */
+export function avisoInventarioDesdeOutbox(evento: Pick<EventoOutbox,
+  'estado' | 'intentos' | 'ultimoError' | 'publicadoEn' | 'ultimoIntentoEn' | 'proximoIntentoEn' | 'creadoEn'>): AvisoInventarioLote {
+  if (evento.estado === ESTADO_OUTBOX_PUBLICADO) {
+    return { estado: 'PUBLICADO', fecha: evento.publicadoEn ?? null, intentos: evento.intentos, error: null, proximoIntento: null };
+  }
+  if (evento.ultimoError) {
+    return {
+      estado: 'ERROR',
+      fecha: evento.ultimoIntentoEn ?? null,
+      intentos: evento.intentos,
+      error: evento.ultimoError,
+      proximoIntento: evento.proximoIntentoEn ?? null,
+    };
+  }
+  return { estado: 'PENDIENTE', fecha: evento.creadoEn ?? null, intentos: evento.intentos, error: null, proximoIntento: null };
 }
 
 function unidadesEscaladas(valor: string): bigint {
@@ -34,6 +70,17 @@ export class LotesService {
       .where('orden.codigo = :codigo', { codigo })
       .orderBy('lote.id', 'ASC')
       .getMany();
+    // ABC-440: estado del aviso a Inventarios de cada lote; null = el lote no tiene aviso.
+    const eventos = lotes.length
+      ? await this.dataSource.getRepository(EventoOutbox).find({
+        where: {
+          aggregateType: 'Lote',
+          eventType: PRODUCTO_TERMINADO_INGRESADO_V1,
+          aggregateId: In(lotes.map((l) => String(l.id))),
+        },
+      })
+      : [];
+    const avisos = new Map(eventos.map((e) => [String(e.aggregateId), avisoInventarioDesdeOutbox(e)]));
     return lotes.map((lote) => ({
       id: String(lote.id),
       codigo: lote.codigo,
@@ -43,6 +90,7 @@ export class LotesService {
       cantidad: lote.cantidad,
       responsableUsuarioId: String(lote.responsableUsuarioId),
       fechaHora: lote.fechaHora,
+      aviso: avisos.get(String(lote.id)) ?? null,
     }));
   }
 

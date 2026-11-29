@@ -27,6 +27,7 @@ import {
   sumarCantidades,
 } from "../services/calidadService.js";
 import { MAX_CODIGO_LOTE, crearLote, listarLotesOrden } from "../services/lotesService.js";
+import AvisoInventarioLote from "../components/ordenes/AvisoInventarioLote.jsx";
 import { PERMISO_CONSULTAR_BOLETAS } from "../services/boletasService.js";
 import {
   PERMISO_PREPARAR_CIERRE,
@@ -1567,6 +1568,7 @@ export default function OrdenDetallePage() {
                 <th scope="col">Responsable</th>
                 <th scope="col">Fecha</th>
                 <th scope="col">Hora</th>
+                <th scope="col">Aviso a Inventarios</th>
               </tr>
             </thead>
             <tbody>
@@ -1580,12 +1582,13 @@ export default function OrdenDetallePage() {
                     <td>{responsableDeResultado(l, usuario)}</td>
                     <td>{fecha}</td>
                     <td>{hora}</td>
+                    <td><AvisoInventarioLote aviso={l.aviso} /></td>
                   </tr>
                 );
               })}
               {lotes.length === 0 && (
                 <tr>
-                  <td colSpan={5}>Esta orden todavía no tiene lotes.</td>
+                  <td colSpan={6}>Esta orden todavía no tiene lotes.</td>
                 </tr>
               )}
             </tbody>

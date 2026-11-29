@@ -1,4 +1,5 @@
 import { formatearDisponibilidad, formatearEstadoOrden, formatearNumero } from "../../utils/format.js";
+import { ESTADOS_AVISO_INVENTARIO } from "../../services/lotesService.js";
 
 export function BadgeEstadoOrden({ estado }) {
   const clave = estado ?? "DESCONOCIDO";
@@ -53,6 +54,17 @@ export function BadgeSemaforo({ color }) {
   if (!info) return null;
   return (
     <span className={`ts-badge ts-badge--${color}`}>
+      <span aria-hidden="true">{info.icono}</span>{info.texto}
+    </span>
+  );
+}
+
+// ABC-440: estado del aviso a Inventarios de un lote; texto e ícono acompañan al color.
+export function BadgeAvisoInventario({ estado }) {
+  const info = ESTADOS_AVISO_INVENTARIO[estado];
+  if (!info) return null;
+  return (
+    <span className={`ts-badge ts-badge--aviso-${estado}`} title={info.descripcion}>
       <span aria-hidden="true">{info.icono}</span>{info.texto}
     </span>
   );

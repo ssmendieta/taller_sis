@@ -11,6 +11,8 @@ import { ResultadosConformes1710000000014 } from '../database/migrations/1710000
 import { TipoResultadoCalidad1710000000015 } from '../database/migrations/1710000000015-TipoResultadoCalidad';
 import { Lotes1710000000016 } from '../database/migrations/1710000000016-Lotes';
 import { EventosOutbox1710000000017 } from '../database/migrations/1710000000017-EventosOutbox';
+import { Demandas1710000000024 } from '../database/migrations/1710000000024-Demandas';
+import { RelacionOrdenDemanda1710000000032 } from '../database/migrations/1710000000032-RelacionOrdenDemanda';
 import { EventoOutbox } from '../integraciones/outbox/entities/evento-outbox.entity';
 import { validarProductoTerminadoIngresadoV1 } from '../integraciones/contratos/producto-terminado-ingresado-v1.validator';
 import { AvancesProduccion } from '../avances_produccion/entities/avances_produccion.entity';
@@ -67,6 +69,9 @@ describeReal('ABC-294: persistencia y asignacion atomica de lotes', () => {
       await new TipoResultadoCalidad1710000000015().up(runner);
       await new Lotes1710000000016().up(runner);
       await new EventosOutbox1710000000017().up(runner);
+      // ordenes_produccion.demanda_id (ABC-432) es parte de la entidad que lee el servicio.
+      await new Demandas1710000000024().up(runner);
+      await new RelacionOrdenDemanda1710000000032().up(runner);
       await runner.query("INSERT INTO recetas (producto_codigo,producto_nombre) VALUES ('R1','Producto')");
       await runner.commitTransaction();
       schemaCreado = true;
@@ -316,6 +321,9 @@ describeReal('ABC-294: persistencia y asignacion atomica de lotes', () => {
       const consulta = await consultar(ordenId);
       expect(consulta.status).toBe(200);
       expect(consulta.body).toEqual([expect.objectContaining(respuesta.body)]);
+      // ABC-440: el aviso a Inventarios se lee del outbox real y empieza pendiente.
+      expect(consulta.body[0].aviso).toMatchObject({ estado: 'PENDIENTE', intentos: 0, error: null, proximoIntento: null });
+      expect(Number.isNaN(Date.parse(consulta.body[0].aviso.fecha))).toBe(false);
       expect(await source.getRepository(ResultadoConforme).find({ order: { id: 'ASC' } })).toEqual(calidad);
       expect(await source.getRepository(AvancesProduccion).find({ order: { id: 'ASC' } })).toEqual(avances);
     });
