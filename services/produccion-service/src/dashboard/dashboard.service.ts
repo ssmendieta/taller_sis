@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { FiltroDashboardDto } from './dto/filtro-dashboard.dto';
 import { GuardarMetaKpiDto } from './dto/guardar-meta-kpi.dto';
 import { calcularSemaforo } from './semaforo';
+import { calcularComparacionPeriodo, calcularPeriodoAnterior } from './periodo-anterior';
 import { EstadoOrden } from '../ordenes/estado-orden.enum';
 import { AvisoKpiResponse, AvisosSinLeerResponse, DetalleKpiResponse, KpisSemaforoResponse, MetaKpiResponse } from './dashboard.interface';
 import { MetricasDashboardResponse, DesglosePerdidaMaterial } from './dashboard.interface';
@@ -565,34 +566,48 @@ export class DashboardService {
 
   /**
    * Valor actual de un KPI. Cada HU de KPI conecta aquí su consulta; los KPIs
-   * sin cálculo devuelven null y salen sin color. FPY: ABC-470 (histórico, sin filtro).
+   * sin cálculo devuelven null y salen sin color. FPY: ABC-470 (histórico si no hay filtro).
    */
-  protected async obtenerValorKpi(kpi: string): Promise<number | null> {
+  protected async obtenerValorKpi(
+    kpi: string,
+    rango: { desde: Date | null; hasta: Date | null } = { desde: null, hasta: null },
+  ): Promise<number | null> {
     if (kpi === 'FPY') {
-      return this.calcularFpy(await this.consultarFpy(null, null)).fpy;
+      return this.calcularFpy(await this.consultarFpy(rango.desde, rango.hasta)).fpy;
     }
     if (kpi === 'TIEMPO_CICLO') {
-      return this.calcularTiempoCiclo(await this.consultarTiempoCiclo(null, null)).promedio_horas;
+      return this.calcularTiempoCiclo(await this.consultarTiempoCiclo(rango.desde, rango.hasta)).promedio_horas;
     }
     if (kpi === 'CUMPLIMIENTO_FECHA') {
-      return this.calcularCumplimientoFecha(await this.consultarCumplimientoFecha(null, null)).porcentaje;
+      return this.calcularCumplimientoFecha(
+        await this.consultarCumplimientoFecha(rango.desde, rango.hasta),
+      ).porcentaje;
     }
     return null;
   }
 
-  async obtenerKpisConSemaforo(): Promise<KpisSemaforoResponse> {
+  async obtenerKpisConSemaforo(filtro: FiltroDashboardDto = {}): Promise<KpisSemaforoResponse> {
     const metas = await this.listarMetas();
+    const { fechaDesde, fechaHasta } = this.parsearFechas(filtro);
+    const conPeriodo = Boolean(fechaDesde || fechaHasta);
+    const rangoAnterior = calcularPeriodoAnterior(fechaDesde, fechaHasta);
+
     const kpis = await Promise.all(
       metas.map(async (m) => {
-        const valor = await this.obtenerValorKpi(m.kpi);
+        const valor = await this.obtenerValorKpi(
+          m.kpi,
+          conPeriodo ? { desde: fechaDesde, hasta: fechaHasta } : { desde: null, hasta: null },
+        );
         const { desviacionPct, color } = calcularSemaforo(
           valor,
           m.meta,
           { umbralAmarilloPct: m.umbralAmarilloPct, umbralRojoPct: m.umbralRojoPct },
           m.sentido,
         );
-        await this.registrarAvisoSiCambioARojo(m.kpi, valor, m.meta, color);
-        return {
+        if (!conPeriodo) {
+          await this.registrarAvisoSiCambioARojo(m.kpi, valor, m.meta, color);
+        }
+        const base = {
           kpi: m.kpi,
           valor,
           meta: m.meta,
@@ -600,6 +615,18 @@ export class DashboardService {
           sentido: m.sentido,
           desviacionPct,
           color,
+        };
+        if (!rangoAnterior) return base;
+        const valorAnterior = await this.obtenerValorKpi(m.kpi, {
+          desde: rangoAnterior.desde,
+          hasta: rangoAnterior.hasta,
+        });
+        return {
+          ...base,
+          comparacion: calcularComparacionPeriodo(valor, valorAnterior, m.sentido, {
+            desde: rangoAnterior.strDesde,
+            hasta: rangoAnterior.strHasta,
+          }),
         };
       }),
     );

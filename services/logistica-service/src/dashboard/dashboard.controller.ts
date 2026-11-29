@@ -113,8 +113,8 @@ export class DashboardController {
 
   @Get('kpis')
   @SetMetadata(PERMISO_LOGISTICA, PERMISO_CONSULTAR_RUTAS)
-  obtenerKpis(): Promise<KpisSemaforoResponse> {
-    return this.dashboardService.obtenerKpisConSemaforo();
+  obtenerKpis(@Query() query: FiltroDashboardDto): Promise<KpisSemaforoResponse> {
+    return this.dashboardService.obtenerKpisConSemaforo(query);
   }
 
   @Get()

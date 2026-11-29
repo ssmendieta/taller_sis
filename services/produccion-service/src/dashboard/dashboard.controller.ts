@@ -105,8 +105,8 @@ export class DashboardController {
 
   @Get('kpis')
   @SetMetadata(PERMISO_PRODUCCION, 'ordenes.consultar')
-  obtenerKpis(): Promise<KpisSemaforoResponse> {
-    return this.dashboardService.obtenerKpisConSemaforo();
+  obtenerKpis(@Query() query: FiltroDashboardDto): Promise<KpisSemaforoResponse> {
+    return this.dashboardService.obtenerKpisConSemaforo(query);
   }
 
   @Get()
