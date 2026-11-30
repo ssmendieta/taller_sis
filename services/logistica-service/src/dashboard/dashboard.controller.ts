@@ -5,12 +5,14 @@ import {
   Header,
   BadRequestException,
   Param,
+  ParseEnumPipe,
   ParseIntPipe,
   Patch,
   Put,
   Query,
   Req,
   SetMetadata,
+  StreamableFile,
   UseGuards,
   UsePipes,
   ValidationPipe,
@@ -18,6 +20,8 @@ import {
 import { PermisoLogisticaGuard, PERMISO_LOGISTICA } from '../auth/permiso-logistica.guard';
 import { PERMISO_CONSULTAR_RUTAS } from '../rutas/rutas.controller';
 import { DashboardService } from './dashboard.service';
+import { exportarKpis } from '../reportes/exportadores/exportacion-kpis.exportador';
+import { FormatoExportacionKpis } from '../reportes/exportadores/plantilla-kpis';
 import { FiltroDashboardDto, FiltroRankingDto, FiltroSerieSemanalDto } from './dto/filtro-dashboard.dto';
 import { GuardarMetaKpiDto } from './dto/guardar-meta-kpi.dto';
 import { AvisoKpiResponse, AvisosSinLeerResponse, DetalleKpiResponse, RankingKpisResponse, KpisSemaforoResponse, MetaKpiResponse, SerieSemanalKpiResponse } from './dashboard.interface';
@@ -128,6 +132,17 @@ export class DashboardController {
   @SetMetadata(PERMISO_LOGISTICA, 'logistica.rutas.consultar')
   obtenerDatosExportacion(@Query() query: FiltroDashboardDto) {
     return this.dashboardService.obtenerDatosExportacion(query);
+  }
+
+  // ABC-517: descarga PDF o Excel de los KPIs del periodo.
+  @Get('kpis/exportacion/:formato')
+  @Header('Cache-Control', 'no-store')
+  @SetMetadata(PERMISO_LOGISTICA, PERMISO_CONSULTAR_RUTAS)
+  async exportar(
+    @Param('formato', new ParseEnumPipe(FormatoExportacionKpis)) formato: FormatoExportacionKpis,
+    @Query() query: FiltroDashboardDto,
+  ): Promise<StreamableFile> {
+    return exportarKpis(await this.dashboardService.obtenerDatosExportacion(query), formato);
   }
 
   @Get('kpis')

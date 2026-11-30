@@ -17,7 +17,7 @@ conPostgres('ABC-516: datos de exportación de Logística con HTTP y PostgreSQL'
     const r = await e.request(ruta + '?desde=2026-11-09&hasta=2026-11-15');
     expect(r.status).toBe(200); expect(r.body.area).toBe('logistica'); expect(r.body.filas).toHaveLength(4);
     expect(r.body.filas.find((f: { kpi: string }) => f.kpi === 'TIEMPO_ATENCION')).toMatchObject({ valor: 12, unidad: 'horas', meta: 1, semaforo: 'ROJO' });
-    expect(r.body.filas.find((f: { kpi: string }) => f.kpi === 'INCIDENCIAS_RUTA')).toMatchObject({ valor: 0, unidad: 'por 100', nombre: 'Tasa de incidencias por 100 paradas' });
+    expect(r.body.filas.find((f: { kpi: string }) => f.kpi === 'INCIDENCIAS_RUTA')).toMatchObject({ valor: 0, unidad: 'por 100', nombre: 'Incidencias por ruta' });
     expect(r.body.filas.find((f: { kpi: string }) => f.kpi === 'USO_CAPACIDAD')).toMatchObject({ valor: null });
   });
   it('exportar todo el historial no genera avisos rojos ni altera el último color', async () => {

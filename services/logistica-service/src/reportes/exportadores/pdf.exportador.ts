@@ -4,10 +4,10 @@ import { CeldaReporte, SeccionReporte } from './datos-exportacion';
 const MARGEN = 36;
 const SEPARACION = 4;
 
-export function generarPdf(secciones: SeccionReporte[], generadoEn: string): Promise<Buffer> {
+export function generarPdf(secciones: SeccionReporte[], generadoEn: string, titulo = 'Reporte logístico'): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: MARGEN, bufferPages: true,
-      info: { Title: 'Reporte logístico', CreationDate: new Date(generadoEn) } });
+      info: { Title: titulo, CreationDate: new Date(generadoEn) } });
     const partes: Buffer[] = [];
     doc.on('data', (parte) => partes.push(Buffer.from(parte)));
     doc.on('end', () => resolve(Buffer.concat(partes)));
@@ -16,7 +16,7 @@ export function generarPdf(secciones: SeccionReporte[], generadoEn: string): Pro
     const ancho = doc.page.width - 2 * MARGEN;
     const limite = () => doc.page.height - MARGEN - 18;
     const encabezadoDocumento = () => {
-      doc.fillColor('#1F4E78').font('Helvetica-Bold').fontSize(16).text('Reporte logístico', MARGEN, MARGEN);
+      doc.fillColor('#1F4E78').font('Helvetica-Bold').fontSize(16).text(titulo, MARGEN, MARGEN);
       doc.moveDown(0.5);
     };
     const nuevaPagina = () => { doc.addPage(); encabezadoDocumento(); };

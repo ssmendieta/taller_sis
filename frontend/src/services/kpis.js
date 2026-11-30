@@ -1,6 +1,8 @@
 import { obtenerDetalleKpiProduccion, obtenerKpisProduccion, obtenerMetasKpiProduccion, obtenerSerieSemanalProduccion } from "./dashboardService.js";
 import { obtenerDetalleKpiLogistica, obtenerKpisLogistica, obtenerMetasKpiLogistica, obtenerSerieSemanalLogistica } from "./dashboardLogisticaService.js";
 import { PERMISO_CONSULTAR_RUTAS } from "./historialLogisticoService.js";
+import { descargarKpisProduccion } from "./reportesProduccionService.js";
+import { descargarKpisLogistica } from "./reportesLogisticosService.js";
 
 export const NOMBRES_KPI = {
   CUMPLIMIENTO_FECHA: "Cumplimiento de fecha",
@@ -22,6 +24,7 @@ export const AREAS_KPI = {
     detalle: obtenerDetalleKpiProduccion,
     serie: obtenerSerieSemanalProduccion,
     metas: obtenerMetasKpiProduccion,
+    exportar: descargarKpisProduccion,
     kpis: ["CUMPLIMIENTO_FECHA", "TIEMPO_CICLO", "FPY", "MERMA"],
   },
   logistica: {
@@ -31,6 +34,7 @@ export const AREAS_KPI = {
     detalle: obtenerDetalleKpiLogistica,
     serie: obtenerSerieSemanalLogistica,
     metas: obtenerMetasKpiLogistica,
+    exportar: descargarKpisLogistica,
     kpis: ["TIEMPO_ATENCION", "ENTREGAS_A_TIEMPO", "INCIDENCIAS_RUTA", "USO_CAPACIDAD"],
   },
 };

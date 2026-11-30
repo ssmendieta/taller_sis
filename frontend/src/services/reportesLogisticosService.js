@@ -1,4 +1,5 @@
 import { apiConfig } from "./api.js";
+import { descargarKpis } from "./descargaKpis.js";
 import { ESTADOS_RUTA } from "./historialLogisticoService.js";
 
 export const ESTADOS_BOLETA_REPORTE = { BORRADOR: "Borrador", EMITIDA: "Emitida", ANULADA: "Anulada" };
@@ -83,3 +84,6 @@ export async function descargarReporteLogistico(filtros, formato, { signal } = {
     setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 }
+
+// ABC-517: KPIs del tablero en PDF o Excel, con el mismo periodo de las tarjetas.
+export const descargarKpisLogistica = (periodo, formato) => descargarKpis("logistica", periodo, formato);

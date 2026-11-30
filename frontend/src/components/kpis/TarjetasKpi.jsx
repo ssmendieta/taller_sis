@@ -8,7 +8,7 @@ import "../../styles/dashboard-logistica.css";
 
 // ABC-505: una consulta para el valor, meta, semáforo y comparación del mismo periodo.
 export default function TarjetasKpi({ area, periodo: periodoExterno }) {
-  const { listar } = AREAS_KPI[area];
+  const { listar, exportar } = AREAS_KPI[area];
   const [periodoElegido, setPeriodoElegido] = useState(PERIODO_TODO);
   const [comparar, setComparar] = useState(true);
   const periodo = periodoExterno ?? periodoElegido;
@@ -16,10 +16,13 @@ export default function TarjetasKpi({ area, periodo: periodoExterno }) {
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(true);
   const ultima = useRef(0);
+  const [descargando, setDescargando] = useState("");
+  const [errorDescarga, setErrorDescarga] = useState("");
 
   const cargar = useCallback(async () => {
     const consulta = ++ultima.current;
     setError("");
+    setErrorDescarga("");
     setCargando(true);
     setKpis(null);
     try {
@@ -38,6 +41,19 @@ export default function TarjetasKpi({ area, periodo: periodoExterno }) {
     return () => { ultima.current += 1; };
   }, [cargar]);
 
+  // ABC-517: exporta el mismo periodo que muestran las tarjetas.
+  async function descargar(formato) {
+    setErrorDescarga("");
+    setDescargando(formato);
+    try {
+      await exportar(periodo, formato);
+    } catch (fallo) {
+      setErrorDescarga(mensajeErrorKpi(fallo));
+    } finally {
+      setDescargando("");
+    }
+  }
+
   const consulta = new URLSearchParams();
   for (const campo of ["desde", "hasta"]) if (periodo[campo]) consulta.set(campo, periodo[campo]);
   const sufijo = consulta.size ? `?${consulta}` : "";
@@ -55,6 +71,15 @@ export default function TarjetasKpi({ area, periodo: periodoExterno }) {
           </select>
         </label>
       </div>
+      <div className="ts-btn-group" role="group" aria-label="Exportar los KPIs del periodo">
+        {[["pdf", "PDF"], ["xlsx", "Excel"]].map(([formato, nombre]) => (
+          <button key={formato} type="button" className="ts-btn" disabled={cargando || Boolean(descargando) || !kpis?.length}
+            onClick={() => descargar(formato)}>
+            {descargando === formato ? `Generando ${nombre}…` : `Exportar ${nombre}`}
+          </button>
+        ))}
+      </div>
+      {errorDescarga && <p className="ts-feedback ts-error" role="alert">{errorDescarga}</p>}
       <p className="dash-nota">Este periodo se aplica a estas tarjetas y su detalle. Los otros widgets conservan sus propios filtros.</p>
       {comparar && !(periodo.desde && periodo.hasta) && <p className="dash-nota">Selecciona desde y hasta para comparar con el periodo anterior de igual duración.</p>}
       {error && (

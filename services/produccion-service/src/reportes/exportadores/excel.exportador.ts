@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import * as ExcelJS from 'exceljs';
 import { ReporteProduccionDto } from '../dto/reporte-produccion.dto';
+import { PlantillaKpis } from './plantilla-kpis';
 
 const CAMPOS_CANTIDAD = [
   'solicitada', 'producida', 'conforme', 'defectuosa', 'reprocesada', 'recuperada', 'descartada',
@@ -17,6 +18,27 @@ export class ExcelExportador {
     this.crearResumen(libro, reporte);
     this.crearOrdenes(libro, reporte);
     this.crearMateriales(libro, reporte);
+
+    return Buffer.from(await libro.xlsx.writeBuffer());
+  }
+
+  // ABC-517: KPIs del periodo; los valores quedan como números.
+  async generarKpis({ titulo, informacion, columnas, filas }: PlantillaKpis, generadoEn: string): Promise<Buffer> {
+    const libro = new ExcelJS.Workbook();
+    libro.creator = 'Taller de Sistemas - Produccion';
+    libro.created = new Date(generadoEn);
+    libro.modified = new Date(generadoEn);
+
+    const resumen = libro.addWorksheet('Resumen');
+    resumen.addRow([titulo]);
+    for (const dato of informacion) resumen.addRow(dato);
+    this.estilizar(resumen, [1]);
+    resumen.getColumn(2).width = 80;
+
+    const hoja = libro.addWorksheet('KPIs', { views: [{ state: 'frozen', ySplit: 1 }] });
+    hoja.addRow(columnas.map((c) => c.titulo));
+    for (const fila of filas) hoja.addRow(fila);
+    this.estilizar(hoja, [1]);
 
     return Buffer.from(await libro.xlsx.writeBuffer());
   }
