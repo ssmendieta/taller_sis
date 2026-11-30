@@ -59,6 +59,8 @@
 .dash-tendencia-rejilla { stroke: var(--ts-border-soft); stroke-width: 1; }
 .dash-tendencia-linea { stroke: var(--ts-accent); stroke-width: 2.5; }
 .dash-tendencia-punto { fill: var(--ts-accent); }
+.dash-tendencia-punto--fuera { fill: var(--ts-danger); }
+.dash-tendencia-fuera { color: var(--ts-danger); font-weight: 600; }
 .dash-tendencia-meta line { stroke: var(--ts-ink, #374151); stroke-width: 2; }
 
 /* ABC-423 y ABC-430: uso de capacidad y ranking de choferes y vehículos. */
