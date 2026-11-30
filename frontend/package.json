@@ -24,6 +24,7 @@
     "test:demandas": "node --test scripts/demandas.test.mjs",
     "test:reportes-produccion": "node --test scripts/reportes-produccion.test.mjs",
     "test:reportes-logisticos": "node --test scripts/reportes-logisticos.test.mjs",
+    "test:exportar-kpis": "node --test scripts/exportar-kpis.test.mjs",
     "test:agrupacion": "node --test scripts/agrupacion-solicitudes.test.mjs",
     "test:rutas": "node --test scripts/rutas.test.mjs",
     "test:recursos": "node --test scripts/recursos-logisticos.test.mjs",

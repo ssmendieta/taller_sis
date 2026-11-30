@@ -1,4 +1,5 @@
 import { apiConfig } from "./api.js";
+import { descargarKpis } from "./descargaKpis.js";
 
 export const PERMISO_REPORTES_PRODUCCION = "ordenes.consultar";
 export const FILTROS_REPORTE_INICIALES = { fechaDesde: "", fechaHasta: "", producto: "" };
@@ -51,3 +52,6 @@ export async function consultarReporteProduccion(filtros = {}, { signal } = {}) 
   // Conservar el contrato y las cantidades decimales sin normalizar ni recalcular.
   return datos;
 }
+
+// ABC-517: KPIs del tablero en PDF o Excel, con el mismo periodo de las tarjetas.
+export const descargarKpisProduccion = (periodo, formato) => descargarKpis("produccion", periodo, formato);

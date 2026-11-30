@@ -102,6 +102,9 @@ async function montar(Pagina = LogisticaPage, ruta = '/') {
   });
 }
 const texto = () => JSON.stringify(root.toJSON());
+// Quien solo consulta solicitudes lee el listado y sus grupos (ABC-362), nada de órdenes ni lotes.
+const SOLO_LECTURA = ['GET /api/logistica/agrupaciones', 'GET /api/logistica/solicitudes-salida'];
+const peticiones = () => llamadas.map((l) => `${l.method} ${l.path}`).sort();
 async function cambiar(id, value) {
   await act(async () => { await root.root.findByProps({ id }).props.onChange({ target: { value } }); });
 }
@@ -235,7 +238,7 @@ test('pantalla: permiso de consultar solicitudes permite listar pero no registra
   await montar();
   assert.match(texto(), /logistica.solicitudes.gestionar/);
   assert.equal(root.root.findAllByType('form').length, 0);
-  assert.equal(llamadas.length, 1);
+  assert.deepEqual(peticiones(), SOLO_LECTURA);
 });
 
 test('Crear boleta informa los permisos faltantes sin intentar saltarse la autorizacion', async () => {
@@ -504,7 +507,7 @@ test('ABC-75: sin permiso gestionar boletas informa el faltante y no consulta or
   cargarSolicitudGuardada(); globalThis.__usuarioLogisticaPrueba.permisos = ['logistica.solicitudes.consultar'];
   await montar(); assert.equal(accionBorrador().props.disabled, true);
   assert.match(texto(), /logistica.boletas.gestionar/);
-  assert.equal(llamadas.length, 1);
+  assert.deepEqual(peticiones(), SOLO_LECTURA);
 });
 
 test('ABC-75: revalida la orden antes del POST e impide crear si fue cancelada después de cargar', async () => {

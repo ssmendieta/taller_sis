@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument = require('pdfkit');
 import { MaterialReporteDto, OrdenReporteDto, ReporteProduccionDto } from '../dto/reporte-produccion.dto';
+import { PlantillaKpis, textoCelda } from './plantilla-kpis';
 
 const CAMPOS = [
   ['Sol.', 'solicitada'], ['Prod.', 'producida'], ['Conf.', 'conforme'], ['Def.', 'defectuosa'],
@@ -21,6 +22,45 @@ export class PdfExportador {
       this.encabezadoDocumento(doc, reporte);
       this.tablaOrdenes(doc, reporte);
       this.totales(doc, reporte);
+      doc.end();
+    });
+  }
+
+  // ABC-517: KPIs del periodo (valor, meta, semáforo y variación).
+  generarKpis({ titulo, informacion, columnas, filas }: PlantillaKpis, generadoEn: string): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+      const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: MARGEN, compress: false,
+        info: { Title: titulo, CreationDate: new Date(generadoEn) } });
+      const partes: Buffer[] = [];
+      doc.on('data', (parte) => partes.push(Buffer.from(parte)));
+      doc.on('end', () => resolve(Buffer.concat(partes)));
+      doc.on('error', reject);
+
+      doc.font('Helvetica-Bold').fontSize(16).text(titulo, { align: 'center' });
+      doc.moveDown(0.5).font('Helvetica').fontSize(9);
+      for (const [dato, detalle] of informacion) doc.text(`${dato}: ${detalle}`);
+      doc.moveDown(0.7);
+
+      const ancho = doc.page.width - 2 * MARGEN;
+      const pesos = columnas.reduce((suma, c) => suma + c.peso, 0);
+      const anchos = columnas.map((c) => ancho * c.peso / pesos);
+      const fila = (valores: string[], fondo: string, color: string, fuente: string) => {
+        doc.font(fuente).fontSize(8);
+        const alto = Math.max(...valores.map((valor, i) => doc.heightOfString(valor, { width: anchos[i] - 8 }))) + 10;
+        if (doc.y + alto > doc.page.height - MARGEN) doc.addPage();
+        const y = doc.y;
+        doc.rect(MARGEN, y, ancho, alto).fill(fondo);
+        doc.fillColor(color);
+        let x = MARGEN;
+        valores.forEach((valor, i) => {
+          doc.text(valor, x + 4, y + 5, { width: anchos[i] - 8 });
+          x += anchos[i];
+        });
+        doc.x = MARGEN;
+        doc.y = y + alto;
+      };
+      fila(columnas.map((c) => c.titulo), '#1F4E78', '#FFFFFF', 'Helvetica-Bold');
+      filas.forEach((valores, i) => fila(valores.map(textoCelda), i % 2 ? '#EDF3F8' : '#FFFFFF', '#000000', 'Helvetica'));
       doc.end();
     });
   }

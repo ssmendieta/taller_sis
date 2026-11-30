@@ -20,7 +20,7 @@ const NOMBRES: Record<string, string> = {
   CUMPLIMIENTO_FECHA: 'Cumplimiento de fecha', TIEMPO_CICLO: 'Tiempo de ciclo',
   FPY: 'Conformes a la primera (FPY)', MERMA: 'Merma de materia prima',
   TIEMPO_ATENCION: 'Tiempo de atención', ENTREGAS_A_TIEMPO: 'Entregas a tiempo',
-  INCIDENCIAS_RUTA: 'Tasa de incidencias por 100 paradas', USO_CAPACIDAD: 'Uso de capacidad',
+  INCIDENCIAS_RUTA: 'Incidencias por ruta', USO_CAPACIDAD: 'Uso de capacidad',
 };
 const COLUMNAS = [
   ['kpi', 'Código'], ['nombre', 'Indicador'], ['valor', 'Valor'], ['unidad', 'Unidad'],
