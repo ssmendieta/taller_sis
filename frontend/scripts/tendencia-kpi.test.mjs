@@ -90,6 +90,32 @@ test('ABC-477: merma con valores reales de la serie conserva el hueco y la meta 
   assert.match(contenido(), /20%/); assert.match(contenido(), /5%/); assert.match(contenido(), /Sin datos/);
   assert.match(contenido(), /meta actual de 4%/);
 });
+const fuera = () => circulos().filter(c => c.props.className.includes('dash-tendencia-punto--fuera'));
+const estados = () => root.root.findByType('tbody').findAllByType('tr').map(tr => tr.findAllByType('td')[2].props.children)
+  .map(c => typeof c === 'string' ? c : c.props.children);
+for (const [sentido, esperados, valoresFuera] of [
+  ['MAYOR_ES_MEJOR', ['Fuera de meta', 'En meta', 'En meta', '—', 'Fuera de meta'], ['70%', '0%']],
+  ['MENOR_ES_MEJOR', ['En meta', 'En meta', 'Fuera de meta', '—', 'En meta'], ['90%']],
+]) {
+  test(`ABC-529: ${sentido} resalta solo las semanas que no cumplen la meta`, async () => {
+    responder = u => Response.json(u.pathname.endsWith('/metas') ? [{ kpi: 'FPY', meta: 80, sentido }] : datos('FPY', [70, 80, 90, null, 0]));
+    await montar('/produccion/kpis/FPY/tendencia?semanas=5');
+    assert.equal(circulos().length, 4);
+    assert.deepEqual(fuera().map(c => c.findByType('title').props.children.match(/: (\S+) \(fuera de meta\)/)[1]), valoresFuera);
+    assert.deepEqual(estados(), esperados);
+    assert.match(contenido(), /Punto rojo: semana fuera de la meta actual/);
+  });
+}
+test('ABC-529: sin meta o sin sentido no marca ninguna semana', async () => {
+  for (const config of [{ kpi: 'FPY', meta: null, sentido: 'MAYOR_ES_MEJOR' }, { kpi: 'FPY', meta: 80 }]) {
+    if (root) await act(async () => root.unmount());
+    responder = u => Response.json(u.pathname.endsWith('/metas') ? [config] : datos('FPY', [10, 90]));
+    await montar('/produccion/kpis/FPY/tendencia?semanas=2');
+    assert.equal(circulos().length, 2); assert.equal(fuera().length, 0);
+    assert.doesNotMatch(contenido(), /fuera de (la )?meta|En meta/i);
+  }
+});
+
 test('cambiar indicador mantiene semanas y referencia y consulta el endpoint de Logística', async () => {
   await montar('/logistica/kpis/TIEMPO_ATENCION/tendencia?semanas=4&hasta=2026-11-29');
   await cambiar('tendencia-kpi', 'USO_CAPACIDAD');

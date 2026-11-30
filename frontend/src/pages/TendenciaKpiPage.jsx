@@ -63,8 +63,8 @@ export default function TendenciaKpiPage({ area }) {
       const [respuesta, configuraciones] = await Promise.all([serie(kpi, { semanas, hasta }), metas()]);
       validarSerie(respuesta, kpi, semanas);
       if (!Array.isArray(configuraciones)) throw new Error("No se pudo leer la configuración de metas.");
-      const objetivo = configuraciones.find(m => m.kpi === kpi)?.meta ?? null;
-      if (consulta === ultima.current) setDatos({ serie: respuesta, meta: objetivo });
+      const configuracion = configuraciones.find(m => m.kpi === kpi);
+      if (consulta === ultima.current) setDatos({ serie: respuesta, meta: configuracion?.meta ?? null, sentido: configuracion?.sentido });
     } catch (e) {
       if (consulta === ultima.current) {
         if (e?.status === 404) setNoExiste(true);
@@ -93,6 +93,6 @@ export default function TendenciaKpiPage({ area }) {
     {cargando && <p className="ts-empty">Cargando tendencia…</p>}
     {error && <div className="ts-feedback ts-error" role="alert"><p>{error}</p><button type="button" className="ts-btn" onClick={cargar}>Reintentar</button></div>}
     {datos && kpi === "INCIDENCIAS_RUTA" && datos.serie.unidad === "por 100" && <p className="dash-nota">La tasa cuenta incidencias por cada 100 paradas no anuladas de las rutas que salieron.</p>}
-    {datos && <GraficoTendenciaKpi serie={datos.serie} meta={datos.meta} nombre={nombre} area={area} />}
+    {datos && <GraficoTendenciaKpi serie={datos.serie} meta={datos.meta} sentido={datos.sentido} nombre={nombre} area={area} />}
   </section>;
 }
