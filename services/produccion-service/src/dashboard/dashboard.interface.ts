@@ -143,11 +143,13 @@ export interface DetalleKpiResponse {
 }
 
 export interface RegistroKpi {
-  tipo: 'ORDEN';
+  /** ORDEN: FPY, ciclo y cumplimiento. MATERIAL: MERMA (ABC-428), una fila por material y magnitud. */
+  tipo: 'ORDEN' | 'MATERIAL';
   id: string;
   codigo: string;
-  estado: string;
-  /** Aporte de la orden al KPI, en la unidad del detalle. */
+  /** Solo ORDEN. */
+  estado?: string;
+  /** Aporte de la orden (o del material) al KPI, en la unidad del detalle. */
   valor: number | null;
   /** FPY: conformes a la primera sobre evaluadas. */
   conformes_primera?: number;
@@ -158,6 +160,12 @@ export interface RegistroKpi {
   /** CUMPLIMIENTO_FECHA: fecha requerida y si terminó a tiempo. */
   fecha_programada?: string;
   a_tiempo?: boolean;
+  /** MERMA: material, unidad base, sumas del periodo y motivo si no entra al cálculo. */
+  nombre?: string;
+  unidad?: string;
+  perdida?: number;
+  consumo?: number;
+  motivo?: 'SIN_CONSUMO' | null;
 }
 
 export interface CausaDefecto {

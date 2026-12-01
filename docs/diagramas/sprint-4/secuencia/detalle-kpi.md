@@ -4,7 +4,8 @@ Apertura del detalle de un KPI y navegación hacia la orden o ruta. Subtarea **A
 
 ## Alcance
 
-- Con detalle hoy: **FPY**, **CUMPLIMIENTO_FECHA** y **TIEMPO_CICLO** (Producción); **USO_CAPACIDAD**, **TIEMPO_ATENCION**, **ENTREGAS_A_TIEMPO** e **INCIDENCIAS_RUTA** (Logística). Solo **MERMA** responde `disponible: false` hasta que exista su cálculo (ABC-474).
+- Los 8 KPIs tienen detalle: **FPY**, **CUMPLIMIENTO_FECHA**, **TIEMPO_CICLO** y **MERMA** (Producción); **USO_CAPACIDAD**, **TIEMPO_ATENCION**, **ENTREGAS_A_TIEMPO** e **INCIDENCIAS_RUTA** (Logística).
+- **MERMA** (ABC-428) muestra una fila por material con pérdida, consumo real y merma en su unidad base, calculada con `calcularMerma`, la misma función del KPI y del semáforo. Un material con pérdidas pero sin consumo comparable se lista como "Sin consumo" y no entra al cálculo.
 - Desde el ranking de ABC-430, el detalle de Logística admite `?chofer=` o `?vehiculo=` (ABC-531).
 - Las tarjetas muestran el valor de todo el historial, igual que el semáforo, y abren el detalle sin periodo. El detalle admite `?desde&hasta` en la dirección.
 - El detalle usa el mismo criterio que el KPI (`COLUMNAS_FPY`, `filtroCumplimientoFecha`, `filtroTiempoCiclo`, `calcularUsoCapacidad` y `CTE_SOLICITUDES_ENTREGADAS`), por eso el valor coincide.
@@ -24,7 +25,7 @@ sequenceDiagram
     participant V as DashboardService
     participant R as Registros de origen
     participant O as Orden o ruta (página)
-    Note over C,R: Producción (FPY, CUMPLIMIENTO_FECHA, TIEMPO_CICLO) o Logística (USO_CAPACIDAD, TIEMPO_ATENCION)
+    Note over C,R: Producción (FPY, CUMPLIMIENTO_FECHA, TIEMPO_CICLO, MERMA) o Logística (USO_CAPACIDAD, TIEMPO_ATENCION)
 
     S->>W: Pulsa Ver detalle en un KPI
     W->>D: Navega a /produccion/kpis/:kpi o /logistica/kpis/:kpi
@@ -56,6 +57,11 @@ sequenceDiagram
             R-->>V: Filas de carga
             V->>V: calcularUsoCapacidad, la misma función del KPI
             V-->>F: 200 con valor y rutas (incluye las no calculables)
+        else MERMA (Producción, ABC-428)
+            V->>R: Pérdidas y consumos de materia prima del periodo, por material y unidad
+            R-->>V: Sumas por material
+            V->>V: calcularMerma, la misma función del KPI y del semáforo
+            V-->>F: 200 con valor y materiales (los sin consumo, marcados)
         else CUMPLIMIENTO_FECHA, TIEMPO_CICLO o TIEMPO_ATENCION
             V->>R: Órdenes finalizadas o solicitudes entregadas, con el mismo filtro del KPI
             R-->>V: Un registro por orden o solicitud

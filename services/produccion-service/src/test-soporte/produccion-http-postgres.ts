@@ -10,7 +10,7 @@ import { DashboardService } from '../dashboard/dashboard.service';
 import { PermisoProduccionGuard } from '../auth/permiso-produccion.guard';
 
 // Solo QA: migraciones y HTTP reales, Auth controlado, sin tocar cuentas compartidas.
-export async function crearEntornoProduccion(clave: '516' | '477') {
+export async function crearEntornoProduccion(clave: '516' | '477' | '428') {
   const opciones = AppDataSource.options as PostgresConnectionOptions;
   if (process.env.RUN_DB_INTEGRATION !== 'true' || !['127.0.0.1', 'localhost', '::1'].includes(opciones.host ?? '')
     || !/^(logistica|produccion|taller)_qa_/.test(String(opciones.database))) {
@@ -58,7 +58,7 @@ export async function crearEntornoProduccion(clave: '516' | '477') {
     await new Promise<void>((resolve, reject) => auth.close(e => e ? reject(e) : resolve()));
     if (anterior === undefined) delete process.env.AUTH_SERVICE_URL; else process.env.AUTH_SERVICE_URL = anterior;
     await ds.destroy();
-    if (!/^abc(516|477)_\d+_\d+$/.test(schema)) throw new Error('Esquema temporal inválido');
+    if (!/^abc(516|477|428)_\d+_\d+$/.test(schema)) throw new Error('Esquema temporal inválido');
     await admin.query(`DROP SCHEMA "${schema}" CASCADE`); await admin.destroy();
   }
   return { ds, request, material, registrar, cerrar, base };

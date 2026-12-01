@@ -702,6 +702,7 @@ export class DashboardService {
     };
     if (kpi === 'TIEMPO_CICLO') return this.detalleTiempoCiclo(base, fechaDesde, fechaHasta);
     if (kpi === 'CUMPLIMIENTO_FECHA') return this.detalleCumplimientoFecha(base, fechaDesde, fechaHasta);
+    if (kpi === 'MERMA') return this.detalleMerma(base, fechaDesde, fechaHasta);
     // Los demás KPIs conectan aquí su detalle cuando tengan cálculo.
     if (kpi !== 'FPY') return { ...base, disponible: false, unidad: null };
 
@@ -802,6 +803,31 @@ export class DashboardService {
         a_tiempo: Boolean(f.a_tiempo),
         fecha_programada: String(f.fecha_programada),
         finalizada_en: new Date(f.finalizada_en as string).toISOString(),
+      })),
+    };
+  }
+
+  /**
+   * ABC-428: detalle de MERMA. Reutiliza calcularMerma sobre las mismas filas que el KPI,
+   * así el valor y el aporte de cada material coinciden con el tablero y el semáforo.
+   */
+  private async detalleMerma(
+    base: DetalleKpiResponse, desde: Date | null, hasta: Date | null,
+  ): Promise<DetalleKpiResponse> {
+    const merma = calcularMerma(await this.consultarMerma(desde, hasta));
+    return {
+      ...base,
+      valor: merma.porcentaje,
+      registros: merma.por_material.map((m) => ({
+        tipo: 'MATERIAL' as const,
+        id: m.material_id,
+        codigo: m.material_codigo,
+        nombre: m.material_nombre,
+        unidad: m.unidad,
+        perdida: m.perdida,
+        consumo: m.consumo,
+        valor: m.porcentaje,
+        motivo: m.motivo,
       })),
     };
   }

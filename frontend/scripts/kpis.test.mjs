@@ -223,3 +223,16 @@ test('detalle de incidencias: una fila por ruta con entregas e incidencias', asy
   assert.ok(enlaces().includes('/logistica/rutas/8'));
   assert.match(texto(), /150 por 100/);
 });
+
+test('ABC-428: detalle de merma por material, con el material sin consumo marcado', async () => {
+  respuestas[`${P}/MERMA/detalle`] = () => Response.json(detalle({ kpi: 'MERMA', valor: 6.67,
+    registros: [
+      { tipo: 'MATERIAL', id: '2', codigo: 'MP-2', nombre: 'Azucar', unidad: 'kg', perdida: 3, consumo: 20, valor: 15, motivo: null },
+      { tipo: 'MATERIAL', id: '3', codigo: 'MP-3', nombre: 'Aceite', unidad: 'l', perdida: 2, consumo: 0, valor: null, motivo: 'SIN_CONSUMO' },
+    ] }));
+  await abrir('/produccion/kpis/MERMA');
+  assert.match(texto(), /MP-2 · Azucar/);
+  assert.match(texto(), /15\s?%/);
+  assert.match(texto(), /Sin consumo \(no entra al cálculo\)/);
+  assert.ok(!texto().includes('no está disponible'));
+});

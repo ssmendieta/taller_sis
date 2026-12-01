@@ -704,10 +704,31 @@ describe('DashboardService: detalle de KPI (ABC-512)', () => {
     });
   });
 
-  it('KPI sin cálculo todavía: no disponible y sin consultar', async () => {
-    const { service, query } = crear([], []);
-    expect(await service.obtenerDetalleKpi('MERMA')).toMatchObject({ disponible: false, valor: null, registros: [] });
-    expect(query).not.toHaveBeenCalled();
+  it('ABC-428: MERMA ya tiene detalle; sin registros en el periodo da valor null', async () => {
+    const { service } = crear([], []);
+    expect(await service.obtenerDetalleKpi('MERMA')).toMatchObject({ disponible: true, valor: null, unidad: '%', registros: [] });
+  });
+
+  it('ABC-428: detalle de MERMA por material con el mismo valor que el KPI', async () => {
+    const filas = [
+      { origen: 'PERDIDA', material_id: '1', material_codigo: 'MP-1', material_nombre: 'Harina', unidad: 'kg', cantidad: '5' },
+      { origen: 'CONSUMO', material_id: '1', material_codigo: 'MP-1', material_nombre: 'Harina', unidad: 'kg', cantidad: '100' },
+      { origen: 'PERDIDA', material_id: '2', material_codigo: 'MP-2', material_nombre: 'Azucar', unidad: 'g', cantidad: '3000' },
+      { origen: 'CONSUMO', material_id: '2', material_codigo: 'MP-2', material_nombre: 'Azucar', unidad: 'kg', cantidad: '20' },
+      { origen: 'PERDIDA', material_id: '3', material_codigo: 'MP-3', material_nombre: 'Aceite', unidad: 'l', cantidad: '2' },
+    ];
+    const query = jest.fn(async (sql: string) => (sql.includes("'PERDIDA' AS origen") ? filas : []));
+    const service = new DashboardService({ query } as unknown as DataSource);
+    const detalle = await service.obtenerDetalleKpi('MERMA');
+    const metricas = await service.obtenerMetricas();
+    // (5 + 3) / (100 + 20) = 6.67 %, el aceite no tiene consumo y no entra al cálculo.
+    expect(detalle.valor).toBe(6.67);
+    expect(detalle.valor).toBe(metricas.merma.porcentaje);
+    expect(detalle.registros).toEqual([
+      { tipo: 'MATERIAL', id: '2', codigo: 'MP-2', nombre: 'Azucar', unidad: 'kg', perdida: 3, consumo: 20, valor: 15, motivo: null },
+      { tipo: 'MATERIAL', id: '1', codigo: 'MP-1', nombre: 'Harina', unidad: 'kg', perdida: 5, consumo: 100, valor: 5, motivo: null },
+      { tipo: 'MATERIAL', id: '3', codigo: 'MP-3', nombre: 'Aceite', unidad: 'l', perdida: 2, consumo: 0, valor: null, motivo: 'SIN_CONSUMO' },
+    ]);
   });
 
   it('KPI inválido da 404 y rango invertido da 400', async () => {

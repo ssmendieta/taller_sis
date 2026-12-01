@@ -159,6 +159,29 @@ function TablaIncidencias({ registros, unidad }) {
   );
 }
 
+// ABC-428: MERMA, cada material con lo perdido y lo consumido en su unidad base.
+function TablaMateriales({ registros, unidad }) {
+  return (
+    <table className="ts-table">
+      <thead>
+        <tr><th scope="col">Material</th><th scope="col">Unidad</th><th scope="col" className="ts-num">Pérdida</th>
+          <th scope="col" className="ts-num">Consumo real</th><th scope="col" className="ts-num">Merma</th></tr>
+      </thead>
+      <tbody>
+        {registros.map((r) => (
+          <tr key={`${r.id}-${r.unidad}`}>
+            <td>{`${r.codigo} · ${r.nombre}`}</td>
+            <td>{r.unidad}</td>
+            <td className="ts-num">{formato.format(r.perdida)}</td>
+            <td className="ts-num">{formato.format(r.consumo)}</td>
+            <td className="ts-num">{r.valor === null ? "Sin consumo (no entra al cálculo)" : formatearKpi(r.valor, unidad)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function CausasDefecto({ causas, total }) {
   return (
     <section aria-label="Causas de defecto">
@@ -225,7 +248,7 @@ export default function DetalleKpiPage({ area }) {
   }
 
   const TABLAS_LOGISTICA = { TIEMPO_ATENCION: TablaSolicitudes, ENTREGAS_A_TIEMPO: TablaEntregas, INCIDENCIAS_RUTA: TablaIncidencias };
-  const Tabla = area === "produccion" ? TablaOrdenes : TABLAS_LOGISTICA[kpi] ?? TablaRutas;
+  const Tabla = kpi === "MERMA" ? TablaMateriales : area === "produccion" ? TablaOrdenes : TABLAS_LOGISTICA[kpi] ?? TablaRutas;
   const filtroRecurso = chofer ? `Chofer ${chofer}` : vehiculo ? `Vehículo ${vehiculo}` : "";
   if (noExiste) {
     return (
