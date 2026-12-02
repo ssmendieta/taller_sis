@@ -145,3 +145,8 @@ export async function obtenerTiempoCicloProduccion(filtros = {}) {
 export async function obtenerCumplimientoFechaProduccion(filtros = {}) {
   return (await obtenerMetricasDashboard(filtros)).cumplimiento_fecha;
 }
+
+// Merma y desglose de ABC-474: usa las conversiones y el porcentaje del backend.
+export async function obtenerMermaProduccion(filtros = {}) {
+  return (await obtenerMetricasDashboard(filtros)).merma;
+}

@@ -5,7 +5,8 @@ import { formatearKpi, mensajeErrorKpi } from "../../services/kpis.js";
 import "../../styles/dashboard-logistica.css";
 
 // ABC-467: consulta del indicador por periodo. El backend conserva la fórmula.
-export default function WidgetKpiPeriodo({ id, titulo, kpi, obtener, campoValor, unidad, sinDatos, children }) {
+export default function WidgetKpiPeriodo({ id, titulo, kpi, obtener, campoValor, unidad, sinDatos,
+  etiquetaDetalle = "Ver órdenes", contenidoSinValor = false, children }) {
   const [periodo, setPeriodo] = useState(() => periodoUltimosDias(30));
   const [datos, setDatos] = useState(null);
   const [cargando, setCargando] = useState(true);
@@ -53,9 +54,10 @@ export default function WidgetKpiPeriodo({ id, titulo, kpi, obtener, campoValor,
           <p>{error}</p>
           <button type="button" className="ts-btn" onClick={() => cargar(periodo)}>Reintentar</button>
         </div>}
-        {datos && (vacio ? <p className="ts-empty">{sinDatos}</p> : children(datos))}
-        {datos && !vacio && <div className="ts-btn-group">
-          <Link className="ts-btn ts-btn--sm" to={`/produccion/kpis/${kpi}${consulta ? `?${consulta}` : ""}`}>Ver órdenes</Link>
+        {datos && vacio && <p className="ts-empty">{sinDatos}</p>}
+        {datos && (!vacio || contenidoSinValor) && children(datos)}
+        {datos && (!vacio || contenidoSinValor) && <div className="ts-btn-group">
+          <Link className="ts-btn ts-btn--sm" to={`/produccion/kpis/${kpi}${consulta ? `?${consulta}` : ""}`}>{etiquetaDetalle}</Link>
         </div>}
       </figure>
     </section>

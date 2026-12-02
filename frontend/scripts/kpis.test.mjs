@@ -39,7 +39,8 @@ beforeEach(() => {
     // Los widgets por periodo consultan métricas; no cuentan para estas pruebas del semáforo.
     if (u.pathname === '/api/produccion/dashboard/metricas') return Response.json({ calidad: { fpy: null, total_evaluado: 0 },
       tiempo_ciclo: { promedio_horas: null, ordenes_evaluadas: 0 },
-      cumplimiento_fecha: { porcentaje: null, a_tiempo: 0, total_finalizadas: 0 } });
+      cumplimiento_fecha: { porcentaje: null, a_tiempo: 0, total_finalizadas: 0 },
+      merma: { porcentaje: null, materiales_con_consumo: 0, materiales_sin_consumo: 0, por_material: [] } });
     llamadas.push(u);
     const r = respuestas[u.pathname];
     return r ? r() : Response.json({ message: 'sin simular' }, { status: 500 });
