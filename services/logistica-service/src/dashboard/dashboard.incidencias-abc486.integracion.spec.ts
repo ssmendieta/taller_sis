@@ -57,6 +57,17 @@ conPostgres('ABC-486: incidencias por ruta con desglose por tipo', () => {
     expect(r.body.incidencias_por_tipo).toEqual({ ...ceros, RETRASO: 2, CARGA_DANADA: 1, OTRO: 1 });
   });
 
+  it('ABC-533: métricas y detalle entregan el mismo desglose y tasa sin multiplicar incidencias por parada', async () => {
+    const m = await e.request('/dashboard/metricas' + periodo);
+    const d = await e.request('/dashboard/kpis/INCIDENCIAS_RUTA/detalle' + periodo);
+    expect(m.body.incidencias_por_tipo).toEqual(d.body.incidencias_por_tipo);
+    expect(m.body.incidencias_por_tipo).toEqual({ ...ceros, RETRASO: 2, CARGA_DANADA: 1, OTRO: 1 });
+    expect(m.body.incidencias_ruta).toMatchObject({ por_100: 66.67, incidencias: 4, entregas: 6 });
+    expect(d.body.valor).toBe(m.body.incidencias_ruta.por_100);
+    const vacio = await e.request('/dashboard/metricas?desde=2020-01-01&hasta=2020-01-07');
+    expect(vacio.body.incidencias_por_tipo).toEqual(ceros);
+  });
+
   it('sin rutas despachadas en el periodo: sin datos y desglose en cero', async () => {
     const m = await e.request('/dashboard/metricas?desde=2020-01-01&hasta=2020-01-07');
     expect(m.body.incidencias_por_ruta).toEqual({ promedio: null, incidencias: 0, rutas_despachadas: 0, unidad: 'incidencias/ruta' });

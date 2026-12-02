@@ -11,6 +11,7 @@ describe('DashboardController Logística (ABC-328)', () => {
     entregas_a_tiempo: { porcentaje: null, a_tiempo: 0, entregadas: 0, unidad: '%' },
     incidencias_ruta: { por_100: null, incidencias: 0, entregas: 0, unidad: 'por 100' },
     incidencias_por_ruta: { promedio: null, incidencias: 0, rutas_despachadas: 0, unidad: 'incidencias/ruta' },
+    incidencias_por_tipo: { RETRASO: 0, AVERIA_VEHICULO: 0, CLIENTE_AUSENTE: 0, DIRECCION_INCORRECTA: 0, CARGA_DANADA: 0, OTRO: 0 },
     periodo: { desde: '2026-10-01', hasta: '2026-10-31' },
     resumen: {
       total_boletas: 10,
