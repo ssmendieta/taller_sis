@@ -53,6 +53,8 @@ export interface MetricasDashboardLogisticaResponse {
   incidencias_ruta: IncidenciasRutaResponse;
   /** ABC-486/487: incidencias / rutas despachadas del periodo; null = sin rutas. Distinta de la tasa por 100. */
   incidencias_por_ruta: PromedioIncidenciasRutaResponse;
+  /** ABC-533: mismo conjunto de rutas y periodo que el promedio y la tasa. */
+  incidencias_por_tipo: Record<string, number>;
 }
 
 // ABC-478: cada solicitud completamente entregada aporta una observación.

@@ -145,6 +145,7 @@ export class DashboardService {
       entregas_a_tiempo: calcularEntregasATiempo(entregasFilas),
       incidencias_ruta: calcularIncidenciasRuta(incidenciasFilas),
       incidencias_por_ruta: calcularPromedioIncidenciasRuta(incidenciasFilas),
+      incidencias_por_tipo: desglosePorTipo(incidenciasFilas),
     };
   }
 

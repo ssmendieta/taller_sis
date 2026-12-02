@@ -4,6 +4,7 @@ import TarjetasKpi from "../components/kpis/TarjetasKpi.jsx";
 import WidgetFpy from "../components/produccion/WidgetFpy.jsx";
 import WidgetTiempoCiclo from "../components/produccion/WidgetTiempoCiclo.jsx";
 import WidgetCumplimientoFecha from "../components/produccion/WidgetCumplimientoFecha.jsx";
+import WidgetMerma from "../components/produccion/WidgetMerma.jsx";
 import { FORMATO_TITULO } from "../constants/marca.js";
 
 // ABC-497: página mínima que aloja los KPIs de Producción. Los demás widgets se agregan aquí.
@@ -19,6 +20,7 @@ export default function DashboardProduccionPage() {
       <WidgetFpy />
       <WidgetTiempoCiclo />
       <WidgetCumplimientoFecha />
+      <WidgetMerma />
     </section>
   );
 }

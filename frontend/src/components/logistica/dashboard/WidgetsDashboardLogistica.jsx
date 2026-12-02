@@ -121,7 +121,8 @@ export default function WidgetsDashboardLogistica() {
             <GraficoBarrasEstado id="dash-rutas" titulo="Rutas por estado" unidad="rutas" {...series.rutas} />
             <GraficoBarrasEstado id="dash-entregas" titulo="Entregas por estado" unidad="entregas" {...series.entregas} />
             <WidgetEntregasATiempo puntualidad={metricas.entregas_a_tiempo} periodo={periodo} cargando={cargando} />
-            <WidgetIncidenciasRuta datos={metricas.incidencias_por_ruta} periodo={periodo} cargando={cargando} />
+            <WidgetIncidenciasRuta datos={metricas.incidencias_por_ruta} tasa={metricas.incidencias_ruta}
+              porTipo={metricas.incidencias_por_tipo} periodo={periodo} cargando={cargando} />
             {metricas.uso_capacidad && <WidgetUsoCapacidad uso={metricas.uso_capacidad} periodo={periodo} />}
           </div>
           <RankingRecursos periodo={periodo} />

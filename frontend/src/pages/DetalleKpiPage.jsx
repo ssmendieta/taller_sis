@@ -6,6 +6,7 @@ import SelectorPeriodo from "../components/logistica/dashboard/SelectorPeriodo.j
 import { AREAS_KPI, formatearKpi, mensajeErrorKpi, NOMBRES_KPI } from "../services/kpis.js";
 import { ESTADOS_RUTA } from "../services/historialLogisticoService.js";
 import { FORMATO_TITULO } from "../constants/marca.js";
+import DesgloseIncidencias from "../components/logistica/dashboard/DesgloseIncidencias.jsx";
 import "../styles/dashboard-logistica.css";
 
 const formato = new Intl.NumberFormat("es-BO", { maximumFractionDigits: 4 });
@@ -140,7 +141,7 @@ function TablaIncidencias({ registros, unidad }) {
     <table className="ts-table">
       <thead>
         <tr><th scope="col">Ruta</th><th scope="col">Fecha</th><th scope="col">Chofer</th><th scope="col">Vehículo</th>
-          <th scope="col" className="ts-num">Paradas no anuladas</th><th scope="col" className="ts-num">Incidencias</th><th scope="col" className="ts-num">Tasa por 100 paradas</th></tr>
+          <th scope="col" className="ts-num">Paradas no anuladas</th><th scope="col" className="ts-num">Incidencias</th><th scope="col" className="ts-num">Tasa por 100 paradas</th><th scope="col">Tipos de incidencia</th></tr>
       </thead>
       <tbody>
         {registros.map((r) => (
@@ -152,6 +153,7 @@ function TablaIncidencias({ registros, unidad }) {
             <td className="ts-num">{r.entregas}</td>
             <td className="ts-num">{r.incidencias}</td>
             <td className="ts-num">{r.valor === null ? "Sin entregas" : formatearKpi(r.valor, unidad)}</td>
+            <td><details><summary>Ver tipos</summary><DesgloseIncidencias datos={r.por_tipo} titulo={`Incidencias de ${r.codigo}`} /></details></td>
           </tr>
         ))}
       </tbody>
@@ -277,7 +279,9 @@ export default function DetalleKpiPage({ area }) {
           <div className="dash-cifras">
             <div className="dash-cifra"><span>{vista ? "Promedio por ruta" : "Valor del KPI"}</span><strong>{formatearKpi(vista ? datos.incidencias_por_ruta?.promedio : datos.valor, vista ? "incidencias/ruta" : datos.unidad)}</strong></div>
             <div className="dash-cifra"><span>Registros</span><strong>{formato.format(datos.registros.length)}</strong></div>
+            {vista && <div className="dash-cifra"><span>Tasa por 100 paradas no anuladas</span><strong>{formatearKpi(datos.valor, datos.unidad)}</strong></div>}
           </div>
+          {kpi === "INCIDENCIAS_RUTA" && <DesgloseIncidencias datos={datos.incidencias_por_tipo} />}
           {datos.registros.length === 0
             ? <p className="ts-empty">Sin registros en el período.</p>
             : <div className="ts-table-wrap"><Tabla registros={datos.registros} unidad={datos.unidad} kpi={kpi} /></div>}

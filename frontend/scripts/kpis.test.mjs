@@ -39,7 +39,8 @@ beforeEach(() => {
     // Los widgets por periodo consultan métricas; no cuentan para estas pruebas del semáforo.
     if (u.pathname === '/api/produccion/dashboard/metricas') return Response.json({ calidad: { fpy: null, total_evaluado: 0 },
       tiempo_ciclo: { promedio_horas: null, ordenes_evaluadas: 0 },
-      cumplimiento_fecha: { porcentaje: null, a_tiempo: 0, total_finalizadas: 0 } });
+      cumplimiento_fecha: { porcentaje: null, a_tiempo: 0, total_finalizadas: 0 },
+      merma: { porcentaje: null, materiales_con_consumo: 0, materiales_sin_consumo: 0, por_material: [] } });
     llamadas.push(u);
     const r = respuestas[u.pathname];
     return r ? r() : Response.json({ message: 'sin simular' }, { status: 500 });
@@ -222,6 +223,22 @@ test('detalle de incidencias: una fila por ruta con entregas e incidencias', asy
   await abrir('/logistica/kpis/INCIDENCIAS_RUTA');
   assert.ok(enlaces().includes('/logistica/rutas/8'));
   assert.match(texto(), /150 por 100/);
+});
+
+test('ABC-533: detalle muestra tasa y tipos del periodo y cada ruta, conserva recurso y rango', async () => {
+  const tipos = { RETRASO: 2, AVERIA_VEHICULO: 0, CLIENTE_AUSENTE: 1, DIRECCION_INCORRECTA: 0, CARGA_DANADA: 0, OTRO: 0 };
+  respuestas[`${L}/INCIDENCIAS_RUTA/detalle`] = () => Response.json(detalle({ kpi: 'INCIDENCIAS_RUTA', valor: 150, unidad: 'por 100',
+    incidencias_por_tipo: tipos, incidencias_por_ruta: { promedio: 3, incidencias: 3, rutas_despachadas: 1 },
+    registros: [{ tipo: 'RUTA_INCIDENCIAS', id: '8', codigo: 'Ruta 8', estado: 'DESPACHADA', valor: 150, fecha: '2026-11-10',
+      entregas: 2, incidencias: 3, por_tipo: tipos, chofer_externo_id: 'CHO-2', vehiculo_externo_id: 'VEH-2' }] }));
+  await abrir('/logistica/kpis/INCIDENCIAS_RUTA?vista=promedio&chofer=CHO-2&desde=2026-11-01&hasta=2026-11-30');
+  assert.match(texto(), /3 incidencias\/ruta/); assert.match(texto(), /150 por 100/);
+  assert.equal(raiz.root.findAllByType('caption').filter(n => n.children.includes('Incidencias por tipo')).length, 1);
+  assert.equal(raiz.root.findAllByType('caption').filter(n => n.children.includes('Incidencias de Ruta 8')).length, 1);
+  assert.match(texto(), /Cliente ausente/);
+  await act(async () => raiz.root.find((n) => n.type === 'button' && n.children.includes('Todo')).props.onClick());
+  assert.deepEqual(Object.fromEntries(llamadas.at(-1).searchParams), { chofer: 'CHO-2' });
+  assert.match(texto(), /Promedio por ruta/);
 });
 
 test('ABC-428: detalle de merma por material, con el material sin consumo marcado', async () => {
