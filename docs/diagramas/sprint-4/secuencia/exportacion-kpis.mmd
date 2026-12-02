@@ -1,0 +1,37 @@
+sequenceDiagram
+    autonumber
+    actor S as Supervisor
+    participant F as Tarjetas y descarga
+    participant A as API del area
+    participant B as PostgreSQL
+    participant E as Exportadores
+    S->>F: Elige periodo y Exportar PDF o Excel
+    F->>F: Bloquear doble descarga y mostrar Generando
+    F->>A: GET /api/area/dashboard/kpis/exportacion/pdf o xlsx con fechas y Bearer
+    A->>A: Guard de permiso, formato y validacion de fechas
+    alt Sesion, permiso o parametros invalidos
+        A-->>F: 401, 403 o 400
+        F-->>S: Mostrar error y habilitar reintento
+    else Peticion valida
+        A->>B: Consultar metas y valores de los cuatro KPI del area
+        B-->>A: Valores o null, metas y umbrales
+        opt Rango con ambas fechas
+            A->>B: Consultar valores del periodo anterior de igual duracion
+            B-->>A: Valores anteriores o null
+        end
+        A->>A: Preparar datos ABC-516 con semaforo y comparacion
+        Note over A,B: Consulta de lectura sin generar ni modificar avisos
+        A->>E: exportarKpis con datos y formato
+        E->>E: Plantilla de KPI
+        alt Formato PDF
+            E->>E: PDF con PDFKit
+        else Formato Excel
+            E->>E: XLSX con ExcelJS
+        end
+        E-->>A: StreamableFile con contenido, MIME y nombre
+        A-->>F: Archivo adjunto con Cache-Control no-store
+        F->>F: Validar MIME y tamano, crear Blob y enlace temporal
+        F-->>S: Descargar archivo del area y periodo elegidos
+        F->>F: Retirar enlace, revocar URL y habilitar botones
+    end
+    Note over F,A: El frontend no pide datos y archivo por separado ni recalcula los KPI
