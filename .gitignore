@@ -17,6 +17,9 @@ coverage/
 .env.test.local
 .env.production.local
 
+# Resultado local de la carga QA (los escenarios compartidos viven en scripts/qa/sprint4).
+/scripts/qa/sprint4/Resultado-QA.json
+
 # Logs
 logs/
 *.log
